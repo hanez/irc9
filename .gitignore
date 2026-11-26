@@ -1,0 +1,27 @@
+# Build artifacts
+/irc9
+*.o
+*.a
+*.so
+*.d
+*.dSYM/
+
+# Local configuration (use irc9rc-example as the template)
+/irc9rc
+/config
+
+# Editor and IDE files
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Debugging leftovers
+core
+core.*
+*.log

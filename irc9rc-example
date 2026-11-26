@@ -1,0 +1,21 @@
+# irc9 config: keywords and arguments, one line each.
+# Comments are whole lines starting with '#'.
+
+nick  armin
+user  armin
+real  Armin
+# strip_formatting off  # default on; off renders IRC bold/color/etc.
+
+# Libera and OFTC use TLS on 6697. Use port 6667 without the ssl keyword for
+# plain TCP. The optional sasl line applies to the server above it; the SASL
+# user is your account name.
+server irc.libera.chat 6697 ssl
+# sasl armin my-sasl-password
+
+server irc.oftc.net 6697 ssl
+# sasl armin my-sasl-password
+
+# channel lines are accepted for compatibility but ignored. Join manually.
+# channel #linux
+# channel #c
+# channel #irc9
