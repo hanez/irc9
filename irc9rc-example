@@ -11,10 +11,12 @@ real  Armin
 # user is your account name. An optional autocommand sends one raw IRC command
 # after registration on the server above it, before startup channel joins.
 server irc.libera.chat 6697 ssl
+# name Libera Chat
 # sasl armin my-sasl-password
 # autocommand PRIVMSG NickServ :STATUS armin
 
 server irc.oftc.net 6697 ssl
+# name OFTC
 # sasl armin my-sasl-password
 # autocommand PRIVMSG NickServ :STATUS armin
 

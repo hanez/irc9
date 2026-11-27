@@ -55,6 +55,9 @@ server irc.example.org 6667
 server <host> [port] [ssl|tls]
 ```
 
+An optional `name <display name>` line below `server` sets its label in the
+channel tree. The label defaults to the hostname.
+
 The port defaults to `6667`. The optional third token `ssl` or `tls` enables
 TLS; use port `6697` for Libera and OFTC. A `sasl <user> <pass>` line applies to
 the most recent `server` line and enables SASL PLAIN for that server only. The
