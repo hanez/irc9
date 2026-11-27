@@ -1834,8 +1834,9 @@ static void do_command(char *line)
         appendf(w, "-%s- %s", curwin->srv->nick, q);
     } else if (strcasecmp(cmd, "query") == 0) {
         char *nick = next_word(&q);
-        if (!nick || !curwin) return;
-        focus_window(window_get(curwin->srv, nick, W_QUERY));
+        if (!curwin) return;
+        if (nick) focus_window(window_get(curwin->srv, nick, W_QUERY));
+        else if (curwin->type == W_QUERY) window_close(curwin->srv, curwin);
     } else if (strcasecmp(cmd, "who") == 0) {
         if (!curwin) return;
         curwin->srv->reply_win = curwin;
