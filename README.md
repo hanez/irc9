@@ -57,10 +57,11 @@ TLS; use port `6697` for Libera and OFTC. A `sasl <user> <pass>` line applies to
 the most recent `server` line and enables SASL PLAIN for that server only. The
 SASL user is your account name (for many people this is the same as the nick).
 
-Channels are never joined automatically. `channel` lines from older configs are
-accepted but ignored; use `/join` after connecting. Blank lines and whole-line
-comments starting with `#` are ignored — channel names can start with `#`
-without being mistaken for comments.
+To enable startup channel joins, build with `make -B AUTOJOIN=1`. Add one
+`channel #name` line per channel below the corresponding `server` line.
+irc9 sends the joins when that server first confirms registration. Default
+builds ignore `channel` lines. Use `make -B` to rebuild with autojoin disabled.
+Blank lines and whole-line comments starting with `#` are ignored.
 
 TLS certificates are verified against a system CA bundle when one is found.
 If no usable bundle is available, verification is disabled rather than

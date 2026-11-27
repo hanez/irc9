@@ -15,7 +15,8 @@ server irc.libera.chat 6697 ssl
 server irc.oftc.net 6697 ssl
 # sasl armin my-sasl-password
 
-# channel lines are accepted for compatibility but ignored. Join manually.
+# Build with make -B AUTOJOIN=1 and uncomment channel lines to join at startup.
+# Each channel line applies to the server above it.
 # channel #linux
 # channel #c
 # channel #irc9
