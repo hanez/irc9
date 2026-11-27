@@ -128,7 +128,7 @@ instead.
 | --- | --- |
 | `/join #chan` | join a channel |
 | `/n [chan]` / `/names [chan]` | show a channel's nicklist (default: current window) |
-| `/part [#chan] [reason]` / `/leave [#chan] [reason]` | leave the current or given channel |
+| `/part [#chan] [reason]` / `/leave [#chan] [reason]` | leave the current or given channel and remove it from the tree |
 | `/nick newnick` | change nickname |
 | `/msg nick text` | send a private message |
 | `/notice target text` | send a notice |
