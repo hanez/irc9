@@ -1537,7 +1537,7 @@ static const char *const command_names[] = {
     "admin", "away", "ban", "clear", "close", "ctcp", "deop", "devoice",
     "help", "info", "invite", "join", "kick", "links", "list", "lusers",
     "me", "mode", "motd", "msg", "n", "names", "nick", "notice", "op",
-    "part", "ping", "query", "quit", "raw", "reconnect", "stats", "time",
+    "leave", "part", "ping", "query", "quit", "raw", "reconnect", "stats", "time",
     "topic", "unban", "version", "voice", "wc", "who", "whois"
 };
 
@@ -1732,7 +1732,7 @@ static void do_command(char *line)
             if (!t) appendf(curwin, "* no such window: %s", name);
         }
         if (t) show_names(t);
-    } else if (strcasecmp(cmd, "part") == 0) {
+    } else if (strcasecmp(cmd, "part") == 0 || strcasecmp(cmd, "leave") == 0) {
         Window *t = input_target();
         char *chan = next_word(&q);
         if (!t || !t->srv) return;
@@ -1882,7 +1882,7 @@ static void do_command(char *line)
         quit_flag = 1;
     } else if (strcasecmp(cmd, "help") == 0) {
         Window *t = curwin ? curwin : server_window_owner()->windows;
-        appendf(t, "commands: /join /part /nick /msg /me /whois /n /names");
+        appendf(t, "commands: /join /part /leave /nick /msg /me /whois /n /names");
         appendf(t, "          /away /topic /invite /kick /mode /notice /query");
         appendf(t, "          /who /list /motd /time /version /admin /info");
         appendf(t, "          /links /lusers /stats /ping /ctcp /op /deop");
