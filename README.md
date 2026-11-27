@@ -1,5 +1,7 @@
 # irc9
 
+![irc9](irc9.png)
+
 A deliberately minimal console IRC client in C. No network list, no settings
 commands, no plugins. Just servers, windows, timestamps, and two keys to move
 around.
