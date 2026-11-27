@@ -38,18 +38,33 @@ lines marked `ssl`/`tls` cannot connect.
 One file, six active keywords:
 
 ```
-nick  mynick
-user  myuser          # optional, defaults to nick
-real  My Real Name    # optional
-strip_formatting on   # optional, default on; off shows IRC formatting
+nick irc9user
+user irc9user
+real Happy irc9 User
+# strip_formatting off  # default on; off renders IRC bold/color/etc.
 
+# Libera and OFTC use TLS on 6697. Use port 6667 without the ssl keyword for
+# plain TCP. The optional sasl line applies to the server above it; the SASL
+# user is your account name. An optional autocommand sends one raw IRC command
+# after registration on the server above it, before startup channel joins.
+
+# libera
 server irc.libera.chat 6697 ssl
-sasl mynick my-sasl-password
+name Libera Chat
+# sasl irc9user my-sasl-password
+# autocommand /msg NickServ IDENTIFY irc9user $PASSWORD
+# Build with make -B AUTOJOIN=1 and uncomment channel lines to join at startup.
+# Each channel line applies to the server above it.
+channel #irc9
+# channel #murx
+# channel #zynk
 
-server irc.oftc.net 6697 ssl
-# sasl mynick my-sasl-password
-
-server irc.example.org 6667
+# oftc
+# server irc.oftc.net 6697 ssl
+# name OFTC
+# sasl irc9user my-sasl-password
+# autocommand PRIVMSG NickServ :STATUS irc9user
+# channel #linux
 ```
 
 `nick`, `user`, and `real` are global. A `server` line starts a new server:
