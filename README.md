@@ -35,7 +35,7 @@ lines marked `ssl`/`tls` cannot connect.
 
 ## Configuration
 
-One file, six active keywords:
+One file, nine active keywords:
 
 ```
 nick irc9user
