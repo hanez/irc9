@@ -93,7 +93,8 @@ terminal's default background so transparency is preserved where supported.
 The right pane shows the current window's scrollback with `[HH:MM]` timestamps.
 Joins, parts and quits include the full hostmask; joins and parts also name the
 channel. The status line above the input shows the time, nick, server, port, TLS state, and user modes.
-Joining a channel prints its nicklist; `/n` and `/names` print it again.
+Joining a channel prints its nicklist. `/n` and `/names` print it again.
+Channel privileges such as operator or voice appear as a trailing `*` (for example, `alice*`).
 CTCP `ACTION`, `VERSION`, `PING`, `TIME`, and `USERINFO` are understood; KICK,
 MODE, TOPIC, and INVITE events are shown in the relevant window.
 
