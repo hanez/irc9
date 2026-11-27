@@ -1430,7 +1430,7 @@ static int nick_candidates(char out[][NICKLEN], int cap, const char *prefix)
 
     if (curwin->type == W_QUERY) {
         if (strncasecmp(curwin->name, prefix, plen) == 0 && n < cap)
-            snprintf(out[n++], NICKLEN, "%s", curwin->name);
+            snprintf(out[n++], NICKLEN, "%.*s", NICKLEN - 1, curwin->name);
         return n;
     }
     if (curwin->type != W_CHANNEL) return 0;
@@ -1438,7 +1438,7 @@ static int nick_candidates(char out[][NICKLEN], int cap, const char *prefix)
     for (int i = 0; i < nrecent && n < cap; i++) {
         if (strncasecmp(recent_nicks[i], prefix, plen) == 0 &&
             member_find(curwin, recent_nicks[i]))
-            snprintf(out[n++], NICKLEN, "%s", recent_nicks[i]);
+            snprintf(out[n++], NICKLEN, "%.*s", NICKLEN - 1, recent_nicks[i]);
     }
     for (Member *m = curwin->members; m && n < cap; m = m->next) {
         if (strncasecmp(m->nick, prefix, plen) != 0) continue;
