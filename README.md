@@ -141,6 +141,7 @@ MODE, TOPIC, and INVITE events are shown in the relevant window.
 | `ctrl-n` / `ctrl-p` | next / previous window (tree order, wraps around) |
 | `PageUp` / `PageDown` | scroll the current window |
 | `ctrl-l` | clear the screen (history stays scrollable) |
+| `ctrl-t` | toggle copy view, which hides the tree, chat timestamps, and sender names |
 | `ctrl-s` | save the current window’s scrollback to a new plain-text file |
 | Up / Down | command history |
 | Left / Right, Home / End | edit the input line |
