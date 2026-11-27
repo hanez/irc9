@@ -104,7 +104,7 @@ Build yours by copying `irc9rc-example` to `irc9rc` next to the binary (or to
 
 ```
  [irc9] irc.example / #general
-/----------------------\
+/----------------------\ Topic: General discussion
 |* irc.example         |
 | |-#general           |
 | |-#help(3)           |
@@ -120,6 +120,7 @@ The left column is a tree: each server and its windows (channels and private
 message windows). An unread window shows `(n)` next to its name. `*` marks a
 connected server. The selected server or window is shown bold and underlined. Highlights use the
 terminal's default background so transparency is preserved where supported.
+Channel topics stay at the top of the chat pane while you scroll.
 The right pane shows the current window's scrollback with `[HH:MM]` timestamps.
 Joins, parts and quits include the full hostmask; joins and parts also name the
 channel. The status line above the input shows the time, nick, server, port, TLS state, and user modes.
