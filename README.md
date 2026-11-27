@@ -16,6 +16,9 @@ make
 ```
 
 `-s` and `--silent` hide JOIN and QUIT notices in channel windows.
+Use `-c RRGGBB` or `--color RRGGBB` to replace the default cyan accent on
+the channel tree and divider. For example, `./irc9 --color FF8800` uses
+orange on terminals with true-color support.
 
 With no config path, irc9 looks next to the executable, in this order:
 `irc9rc`, `config`, then `~/.irc9rc`. Paths are relative to the binary, not to
