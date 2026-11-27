@@ -57,6 +57,12 @@ TLS; use port `6697` for Libera and OFTC. A `sasl <user> <pass>` line applies to
 the most recent `server` line and enables SASL PLAIN for that server only. The
 SASL user is your account name (for many people this is the same as the nick).
 
+Place an optional `autocommand <IRC command>` below the corresponding
+`server` line, immediately after its `sasl` line when present. For example,
+`autocommand PRIVMSG NickServ :STATUS mynick` sends that raw IRC command.
+It runs once per successful registration, including reconnects, after SASL
+negotiation when configured and before startup channel joins.
+
 To enable startup channel joins, build with `make -B AUTOJOIN=1`. Add one
 `channel #name` line per channel below the corresponding `server` line.
 irc9 sends the joins when that server first confirms registration. Default

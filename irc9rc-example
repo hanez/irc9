@@ -8,12 +8,15 @@ real  Armin
 
 # Libera and OFTC use TLS on 6697. Use port 6667 without the ssl keyword for
 # plain TCP. The optional sasl line applies to the server above it; the SASL
-# user is your account name.
+# user is your account name. An optional autocommand sends one raw IRC command
+# after registration on the server above it, before startup channel joins.
 server irc.libera.chat 6697 ssl
 # sasl armin my-sasl-password
+# autocommand PRIVMSG NickServ :STATUS armin
 
 server irc.oftc.net 6697 ssl
 # sasl armin my-sasl-password
+# autocommand PRIVMSG NickServ :STATUS armin
 
 # Build with make -B AUTOJOIN=1 and uncomment channel lines to join at startup.
 # Each channel line applies to the server above it.
