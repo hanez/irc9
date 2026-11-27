@@ -16,6 +16,9 @@ make
 ```
 
 `-s` and `--silent` hide JOIN and QUIT notices in channel windows.
+`-C` and `--colored` color nicknames in channel and private chats and in
+nicklists. Your own nick is always green in this mode, including in the status
+line.
 Use `-c RRGGBB` or `--color RRGGBB` to replace the default cyan accent on
 the channel tree and divider. For example, `./irc9 --color FF8800` uses
 orange on terminals with true-color support.
