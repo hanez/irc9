@@ -1,7 +1,6 @@
 CC      ?= cc
-CFLAGS  ?= -O2
-CFLAGS  ?= -O2 -Wall -Wextra -Wpedantic -pthread $(shell pkg-config --cflags ncurses 2>/dev/null)
-LDLIBS  ?= -pthread $(shell pkg-config --libs ncurses 2>/dev/null || echo -lncurses)
+CFLAGS  ?= -O2 -Wall -Wextra -Wpedantic -pthread
+LDLIBS  ?= -pthread
 PREFIX  ?= /usr/local
 BINDIR   = $(PREFIX)/bin
 MANDIR  ?= $(PREFIX)/share/man

@@ -22,8 +22,8 @@ Connection attempts (DNS, connect and TLS handshake) run in the background, so
 the interface opens and stays usable even when the network is down or DNS is
 slow; failed servers retry automatically.
 
-Requires ncurses and a C compiler. TLS is compiled in automatically when
-OpenSSL development files are available (`pkg-config --exists openssl`); no
+Requires a C compiler and an ANSI-compatible terminal with an alternate screen.
+TLS is compiled in automatically when OpenSSL development files are available (`pkg-config --exists openssl`); no
 special flags are needed. Without OpenSSL the client still builds, but server
 lines marked `ssl`/`tls` cannot connect.
 
