@@ -12,9 +12,12 @@ around.
 make
 ./irc9                 # finds a config automatically (see below)
 ./irc9 myconfig.conf   # or point at a config explicitly
+./irc9 -s myconfig.conf # hide join and quit notices in channel windows
 ```
 
-With no argument, irc9 looks next to the executable, in this order:
+`-s` and `--silent` hide JOIN and QUIT notices in channel windows.
+
+With no config path, irc9 looks next to the executable, in this order:
 `irc9rc`, `config`, then `~/.irc9rc`. Paths are relative to the binary, not to
 the current working directory.
 
