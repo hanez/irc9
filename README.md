@@ -146,6 +146,7 @@ MODE, TOPIC, and INVITE events are shown in the relevant window.
 | `ctrl-s` | save the current window’s scrollback to a new plain-text file |
 | Up / Down | command history |
 | Left / Right, Home / End | edit the input line |
+| `Del` | delete the character at the cursor |
 
 At the save prompt, type a path and press Enter, or press Esc or Ctrl-G to
 cancel. Existing files are protected from overwrites.
