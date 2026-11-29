@@ -201,6 +201,13 @@ instead.
 Anything else typed without a leading `/` is sent to the current channel or
 private-message window. Typing in a server window tells you to pick a target.
 
+## Authors
+
+See [AUTHORS](AUTHORS) for project credits.
+
+- Armin Jenewein - <a@bsd.pm> - Founder
+- Johannes Findeisen - <you@hanez.org> - Contributor
+
 ## License
 
 Copyright 2026 Armin Jenewein
