@@ -2429,7 +2429,9 @@ static void draw_tree(void)
     if (treew < 2 || lines < 6) return;
     terminal_accent();
     terminal_move(1, 0);
-    terminal_repeat('-', treew);
+    putchar('/');
+    terminal_repeat('-', treew - 2);
+    putchar('\\');
     for (int row = 2; row < bottom; row++) {
         terminal_move(row, 0);
         putchar('|');
