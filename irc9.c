@@ -1365,17 +1365,19 @@ static void handle_line(Server *s, char *line)
     if (strcasecmp(cmd, "MODE") == 0 && narg >= 2) {
         Window *w = window_find(s, arg[0]);
         if (!w) w = is_channel(arg[0]) ? window_get(s, arg[0], W_CHANNEL) : sw;
-        char params[MAXLINE];
-        params[0] = 0;
-        for (int i = 1; i < narg; i++) {
-            if (i > 1) strncat(params, " ", sizeof params - strlen(params) - 1);
-            strncat(params, arg[i], sizeof params - strlen(params) - 1);
-        }
         if (w->type == W_CHANNEL) member_modes(w, arg[1], arg + 2, narg - 2);
         else if (strcasecmp(arg[0], s->nick) == 0)
             snprintf(s->umode, sizeof s->umode, "%s", arg[1]);
-        append_nickf(w, "* ", *nick ? nick : "server", " ", "sets mode %s on %s",
-                params, arg[0]);
+        if (!silent) {
+            char params[MAXLINE] = "";
+            for (int i = 1; i < narg; i++) {
+                if (i > 1) strncat(params, " ", sizeof params - strlen(params) - 1);
+                strncat(params, arg[i], sizeof params - strlen(params) - 1);
+            }
+            append_nickf(w, "* ", *nick ? nick : "server", " ", "sets mode %s on %s",
+                         params, arg[0]);
+        }
+        dirty = 1;
         return;
     }
 
