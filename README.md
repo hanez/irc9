@@ -110,8 +110,9 @@ Build yours by copying `irc9rc-example` to `irc9rc` next to the binary (or to
 
 ```
  [irc9] irc.example / #general
-/----------------------\ Topic: General discussion
-|* irc.example         |
+/----------------------\----------------------------------------
+|* irc.example         | Topic: General discussion
+|                      | ---------------------------------------
 | |-#general           |
 | |-#help(3)           |
 | \-alice              | [10:21] <alice> hello there
