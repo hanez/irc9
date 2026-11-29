@@ -195,3 +195,10 @@ instead.
 
 Anything else typed without a leading `/` is sent to the current channel or
 private-message window. Typing in a server window tells you to pick a target.
+
+## License
+
+Copyright 2026 Armin Jenewein
+
+The code of murx is licensed under the terms of the Apache-2.0 license. See
+LICENSE for details.

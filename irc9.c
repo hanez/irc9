@@ -1,4 +1,13 @@
 /*
+ * This file is part of irc9 - A very simple terminal IRC client.
+ * https://xw3.org/murx/irc9
+ *
+ * Copyright 2026 Armin Jenewein <a@bsd.pm>
+ * Licensed under the terms of the Apache-2.0 license.
+ * https://opensource.org/license/apache-2-0
+ */
+
+/*
  * irc9 - a deliberately minimal console IRC client.
  *
  * No networks, no settings commands, no plugins. Just servers, windows,
