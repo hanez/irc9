@@ -37,6 +37,10 @@ TLS is compiled in automatically when OpenSSL development files are available (`
 special flags are needed. Without OpenSSL the client still builds, but server
 lines marked `ssl`/`tls` cannot connect.
 
+## Screenshot
+
+![screenshot](screenshot.png)
+
 ## Configuration
 
 One file, nine active keywords:
