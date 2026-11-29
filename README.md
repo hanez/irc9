@@ -55,10 +55,14 @@ real Happy irc9 User
 # libera
 server irc.libera.chat 6697 ssl
 name Libera Chat
+# Suppress incoming messages from these nicknames on this server.
+# blacklist user1,user2,user3
 # sasl irc9user my-sasl-password
 # autocommand /msg NickServ IDENTIFY irc9user $PASSWORD
 # Build with make -B AUTOJOIN=1 and uncomment channel lines to join at startup.
 # Each channel line applies to the server above it.
+# An optional slash command runs after the channel join succeeds.
+# channel #channel /msg ChanServ OP #channel nickname
 channel #irc9
 # channel #murx
 # channel #zynk
