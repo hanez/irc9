@@ -12,10 +12,10 @@ around.
 make
 ./irc9                 # finds a config automatically (see below)
 ./irc9 myconfig.conf   # or point at a config explicitly
-./irc9 -s myconfig.conf # hide join and quit notices in channel windows
+./irc9 -s myconfig.conf # hide channel activity notices
 ```
 
-`-s` and `--silent` hide JOIN and QUIT notices in channel windows.
+`-s` and `--silent` hide channel join, quit, leave, and sync notices.
 `-C` and `--colored` color nicknames in channel and private chats and in
 nicklists. Your own nick is always green in this mode, including in the status
 line.

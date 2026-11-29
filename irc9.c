@@ -1247,7 +1247,7 @@ static void handle_line(Server *s, char *line)
             w = window_get(s, arg[0], W_CHANNEL);
             member_remove(w, nick);
         }
-        append_nickf(w, "* ", hostmask ? hostmask : "someone", " ", "left %s%s", arg[0], why);
+        if (!silent) append_nickf(w, "* ", hostmask ? hostmask : "someone", " ", "left %s%s", arg[0], why);
         return;
     }
 
@@ -1384,16 +1384,16 @@ static void handle_line(Server *s, char *line)
             if (!w) w = window_get(s, arg[1], W_CHANNEL);
             if (w->type == W_CHANNEL) {
                 show_names(w);
-                if (w->syncing) {
+                if (!silent && w->syncing) {
                     struct timespec now;
                     clock_gettime(CLOCK_MONOTONIC, &now);
                     double dt = (now.tv_sec - w->join_ts.tv_sec) +
                                 (now.tv_nsec - w->join_ts.tv_nsec) / 1e9;
                     appendf(w, "* synced %s in %.2fs", w->name, dt);
-                    w->syncing = 0;
-                } else {
+                } else if (!silent) {
                     appendf(w, "* synced %s", w->name);
                 }
+                w->syncing = 0;
             }
         }
         return;
