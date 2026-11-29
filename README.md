@@ -37,10 +37,6 @@ TLS is compiled in automatically when OpenSSL development files are available (`
 special flags are needed. Without OpenSSL the client still builds, but server
 lines marked `ssl`/`tls` cannot connect.
 
-## Screenshot
-
-![screenshot](screenshot.png)
-
 ## Configuration
 
 One file, nine active keywords:
@@ -149,6 +145,10 @@ Joining a channel prints its nicklist. `/n` and `/names` print it again.
 Channel privileges such as operator or voice appear as a trailing `*` (for example, `alice*`).
 CTCP `ACTION`, `VERSION`, `PING`, `TIME`, and `USERINFO` are understood; KICK,
 MODE, TOPIC, and INVITE events are shown in the relevant window.
+
+## Screenshot
+
+![screenshot](screenshot.png)
 
 ## Keys
 
