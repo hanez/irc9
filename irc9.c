@@ -2553,6 +2553,15 @@ static void draw_title(void)
     fputs("\033[0m", stdout);
 }
 
+static void draw_pane_divider(int row)
+{
+    int left = lines > 5 && treew >= 2 ? treew : 0;
+    terminal_move(row, left);
+    terminal_accent();
+    terminal_repeat('-', cols - left);
+    fputs("\033[0m", stdout);
+}
+
 /* Include the topic divider when calculating the chat pane height. */
 static int layout_topic(int draw)
 {
@@ -2576,12 +2585,7 @@ static int layout_topic(int draw)
         if (draw && row < height) draw_irc_text(chat_top + row, left, text, width);
         free(text);
     }
-    if (draw && divider) {
-        terminal_move(chat_top + height, left);
-        terminal_accent();
-        terminal_repeat('-', width);
-        fputs("\033[0m", stdout);
-    }
+    if (draw && divider) draw_pane_divider(chat_top + height);
     return height + divider;
 }
 
@@ -2620,15 +2624,6 @@ static void draw_main(void)
         for (int i = 0; i < nr; i++) free(rows[i]);
         free(rows);
     }
-}
-
-static void draw_pane_divider(int row)
-{
-    int left = lines > 5 && treew >= 2 ? treew : 0;
-    terminal_move(row, left);
-    terminal_accent();
-    terminal_repeat('-', cols - left);
-    fputs("\033[0m", stdout);
 }
 
 static void draw_status(void)
