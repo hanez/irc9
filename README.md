@@ -15,7 +15,8 @@ make
 ./irc9 -s myconfig.conf # hide channel activity notices
 ```
 
-`-s` and `--silent` hide channel join, quit, leave, and sync notices.
+`-s` and `--silent` hide channel join, quit, leave, and sync notices, as well as
+nickname-change notices.
 `-C` and `--colored` color nicknames in channel and private chats and in
 nicklists. Your own nick is always green in this mode, including in the status
 line.

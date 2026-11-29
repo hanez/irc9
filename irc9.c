@@ -1315,19 +1315,20 @@ static void handle_line(Server *s, char *line)
 
     if (strcasecmp(cmd, "NICK") == 0) {
         if (narg < 1) return;
-        int shown = 0;
+        int in_channel = 0;
         for (Window *w = s->windows; w; w = w->next) {
             if (w->type == W_CHANNEL && member_find(w, nick)) {
                 member_rename(w, nick, arg[0]);
-                append_nickf(w, "* ", nick, " ", "is now known as %s", arg[0]);
-                shown = 1;
+                if (!silent) append_nickf(w, "* ", nick, " ", "is now known as %s", arg[0]);
+                in_channel = 1;
             } else if (w->type == W_QUERY && strcasecmp(w->name, nick) == 0) {
                 snprintf(w->name, sizeof w->name, "%s", arg[0]);
             }
         }
         if (strcasecmp(nick, s->nick) == 0)
             snprintf(s->nick, sizeof s->nick, "%s", arg[0]);
-        if (!shown) appendf(sw, "* %s is now known as %s", nick, arg[0]);
+        if (!silent && !in_channel) appendf(sw, "* %s is now known as %s", nick, arg[0]);
+        dirty = 1;
         return;
     }
 
