@@ -111,12 +111,12 @@ Build yours by copying `irc9rc-example` to `irc9rc` next to the binary (or to
 ```
  [irc9] irc.example / #general
 /----------------------\----------------------------------------
-|* irc.example         | Topic: General discussion
+|*irc.example          | Topic: General discussion
 |                      |----------------------------------------
 | |-#general           |
 | |-#help(3)           |
 | \-alice              | [10:21] <alice> hello there
-|* irc.other           | [10:22] <bob> hi
+|*irc.other            | [10:22] <bob> hi
 |                      | [10:22] * alice!u@host joined #help
 \______________________/----------------------------------------
  [10:23] (me@irc.example:6697 [TLS])
