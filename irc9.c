@@ -2592,7 +2592,7 @@ static int layout_topic(int draw)
         if (draw && row < height) draw_irc_text(chat_top + row, left, text, width);
         free(text);
     }
-    if (draw && divider) draw_pane_divider(chat_top + height, '-', '-');
+    if (draw && divider) draw_pane_divider(chat_top + height, '-', '|');
     return height + divider;
 }
 
