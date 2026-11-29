@@ -2597,7 +2597,7 @@ static void draw_input(void)
         x += width;
         i += len ? (int)len : 1;
     }
-    while (saving && x >= cols && start < pos) {
+    while (x >= cols && start < pos) {
         int width;
         size_t len = terminal_character(text + start, (size_t)(pos - start), &width);
         start += len ? (int)len : 1;
