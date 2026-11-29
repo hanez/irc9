@@ -2569,9 +2569,7 @@ static int layout_topic(int draw)
     if (!curwin || curwin->type != W_CHANNEL || mainh < 1 || width < 1)
         return 0;
 
-    char topic[MAXLINE + sizeof "Topic: "];
-    snprintf(topic, sizeof topic, "Topic: %s",
-             curwin->topic[0] ? curwin->topic : "(no topic)");
+    const char *topic = curwin->topic[0] ? curwin->topic : "(no topic)";
     char *rows[MAXWRAPROWS];
     int count = 0;
     push_wrapped(rows, &count, MAXWRAPROWS, topic, width);

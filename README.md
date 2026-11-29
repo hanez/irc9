@@ -111,7 +111,7 @@ Build yours by copying `irc9rc-example` to `irc9rc` next to the binary (or to
 ```
  [irc9] irc.example / #general
 /----------------------\----------------------------------------
-|*irc.example          | Topic: General discussion
+|*irc.example          | General discussion
 |                      |----------------------------------------
 | |-#general           |
 | |-#help(3)           |
