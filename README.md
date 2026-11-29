@@ -93,8 +93,8 @@ negotiation when configured and before startup channel joins.
 
 To enable startup channel joins, build with `make -B AUTOJOIN=1`. Add one
 `channel #name` line per channel below the corresponding `server` line.
-irc9 sends the joins when that server first confirms registration. To run a
-slash command once the server confirms the channel join, add it after the
+After registration, irc9 sends one startup JOIN every two seconds per server.
+To run a slash command once the server confirms the channel join, add it after the
 channel name. For example, `channel #channel /msg ChanServ OP #channel nickname`.
 Commands run in the joined channel's context. Default builds ignore `channel` lines. Use `make -B` to rebuild with autojoin disabled.
 Blank lines and whole-line comments starting with `#` are ignored.
