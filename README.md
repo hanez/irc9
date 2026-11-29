@@ -80,6 +80,11 @@ server <host> [port] [ssl|tls]
 An optional `name <display name>` line below `server` sets its label in the
 channel tree. The label defaults to the hostname.
 
+Add `blacklist user1,user2,user3` below a `server` line to suppress incoming
+channel messages, private messages, and notices from those nicknames on that
+server. Matching is case-insensitive. You can add multiple blacklist lines
+for the same server.
+
 The port defaults to `6667`. The optional third token `ssl` or `tls` enables
 TLS; use port `6697` for Libera and OFTC. A `sasl <user> <pass>` line applies to
 the most recent `server` line and enables SASL PLAIN for that server only. The

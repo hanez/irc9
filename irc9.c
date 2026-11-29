@@ -104,6 +104,11 @@ typedef struct AutojoinChannel {
 } AutojoinChannel;
 #endif
 
+typedef struct BlacklistedNick {
+    char nick[NICKLEN];
+    struct BlacklistedNick *next;
+} BlacklistedNick;
+
 typedef struct Server {
     char host[HOSTLEN];
     char *name;
@@ -125,6 +130,7 @@ typedef struct Server {
     char sasl_user[NICKLEN];
     char sasl_pass[128];
     char *autocommand;
+    BlacklistedNick *blacklist;
     int cap_state;
     char caps[512]; /* accumulated multi-line CAP LS reply */
     char umode[32];
@@ -658,6 +664,27 @@ static int parse_port(const char *str)
     return (int)v;
 }
 
+static void load_blacklist(Server *s, char *list)
+{
+    char *save = NULL;
+    for (char *nick = strtok_r(list, ",", &save); nick;
+         nick = strtok_r(NULL, ",", &save)) {
+        nick += strspn(nick, " \t");
+        size_t len = strlen(nick);
+        while (len && (nick[len - 1] == ' ' || nick[len - 1] == '\t'))
+            nick[--len] = 0;
+        if (!len) continue;
+        if (len >= NICKLEN || strpbrk(nick, " \t\r")) {
+            fprintf(stderr, "irc9: ignoring invalid blacklist nickname: %s\n", nick);
+            continue;
+        }
+        BlacklistedNick *entry = xmalloc(sizeof *entry);
+        strcpy(entry->nick, nick);
+        entry->next = s->blacklist;
+        s->blacklist = entry;
+    }
+}
+
 static void load_config(const char *path)
 {
     FILE *f = fopen(path, "r");
@@ -693,6 +720,13 @@ static void load_config(const char *path)
             } else {
                 fprintf(stderr, "irc9: name requires a server and a display name\n");
             }
+            continue;
+        }
+        if (strcasecmp(key, "blacklist") == 0) {
+            if (last && save && *save)
+                load_blacklist(last, save);
+            else
+                fprintf(stderr, "irc9: blacklist requires a server and a list of nicknames\n");
             continue;
         }
         if (strcasecmp(key, "autocommand") == 0) {
@@ -1316,6 +1350,8 @@ static void handle_line(Server *s, char *line)
         int notice = (strcasecmp(cmd, "NOTICE") == 0);
         const char *text = narg > 1 ? arg[1] : "";
         if (narg < 1) return;
+        for (BlacklistedNick *entry = s->blacklist; entry; entry = entry->next)
+            if (strcasecmp(entry->nick, nick) == 0) return;
         Window *w;
         if (is_channel(arg[0]))
             w = window_get(s, arg[0], W_CHANNEL);
@@ -3052,6 +3088,11 @@ int main(int argc, char **argv)
 #endif
         free(s->name);
         free(s->autocommand);
+        while (s->blacklist) {
+            BlacklistedNick *entry = s->blacklist;
+            s->blacklist = entry->next;
+            free(entry);
+        }
         free(s);
         s = sn;
     }
