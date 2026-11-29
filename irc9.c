@@ -2555,12 +2555,19 @@ static void draw_title(void)
     fputs("\033[0m", stdout);
 }
 
-static void draw_pane_divider(int row)
+static void draw_pane_divider(int row, int opening, int closing)
 {
     int left = lines > 5 && treew >= 2 ? treew : 0;
     terminal_move(row, left);
     terminal_accent();
-    terminal_repeat('-', cols - left);
+    int width = cols - left;
+    if (width > 1) {
+        putchar(opening);
+        terminal_repeat('-', width - 2);
+        putchar(closing);
+    } else if (width == 1) {
+        putchar('-');
+    }
     fputs("\033[0m", stdout);
 }
 
@@ -2585,7 +2592,7 @@ static int layout_topic(int draw)
         if (draw && row < height) draw_irc_text(chat_top + row, left, text, width);
         free(text);
     }
-    if (draw && divider) draw_pane_divider(chat_top + height);
+    if (draw && divider) draw_pane_divider(chat_top + height, '-', '-');
     return height + divider;
 }
 
@@ -2693,9 +2700,9 @@ static void redraw(void)
     fputs("\033[?25l\033[0m\033[2J", stdout);
     draw_title();
     draw_tree();
-    if (chat_top > 1) draw_pane_divider(1);
+    if (chat_top > 1) draw_pane_divider(1, '/', '\\');
     draw_main();
-    if (lines >= 4) draw_pane_divider(lines - 3);
+    if (lines >= 4) draw_pane_divider(lines - 3, '\\', '/');
     draw_status();
     draw_input();
     fputs("\033[?25h", stdout);
