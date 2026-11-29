@@ -15,6 +15,9 @@ make
 ./irc9 -s myconfig.conf # hide channel activity notices
 ```
 
+`-v` and `--version` print the program version. `-h` and `--help` print the
+version and command-line usage.
+
 `-s` and `--silent` hide channel join, quit, leave, and sync notices, as well as
 nickname-change and mode-change notices.
 `-C` and `--colored` color nicknames in channel and private chats and in
