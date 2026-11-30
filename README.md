@@ -4,7 +4,7 @@
 
 A deliberately minimal console IRC client in C. No network list, no settings
 commands, no plugins. Just servers, windows, timestamps, and two keys to move
-around.
+around + some more keys you can use.
 
 ## Build and run
 
@@ -44,7 +44,7 @@ lines marked `ssl`/`tls` cannot connect.
 
 ## Configuration
 
-One file, nine active keywords:
+One file, ten active keywords:
 
 ```
 nick irc9user
