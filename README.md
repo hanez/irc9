@@ -172,7 +172,8 @@ MODE, TOPIC, and INVITE events are shown in the relevant window.
 | `Tab` | complete a `/` command or a nick; press again to cycle matches (recently completed nicks come first) |
 | `Ctrl+Left` / `Ctrl+Right` | move to the previous / next word in the input line |
 | `Ctrl+Up` / `Ctrl+Down` | scroll the channel tree by one row |
-| `ctrl-n` / `ctrl-p` | next / previous window (tree order, wraps around) |
+| `ctrl-n` / `ctrl-p` | next / previous visible window (tree order, wraps around) |
+| Enter | fold or unfold the selected server when the input line is empty |
 | `PageUp` / `PageDown` | scroll the current window |
 | `ctrl-l` | clear the screen (history stays scrollable) |
 | `ctrl-t` | toggle copy view, which hides the tree, chat timestamps, and sender names |
