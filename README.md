@@ -148,8 +148,9 @@ Build yours by copying `irc9rc-example` to `irc9rc` next to the binary (or to
 
 The left column is a tree: each server and its windows (channels and private
 message windows). Channels appear before private message windows, with
-uppercase names sorting before lowercase names in each group. An unread window shows `(n)` next to its name. `*` marks a
-connected server. The selected server or window is shown bold and underlined. Highlights use the
+uppercase names sorting before lowercase names in each group. An unread window
+shows `(n)` next to its name. Each server shows its total unread count after
+its name, including when folded. `*` marks a connected server. The selected server or window is shown bold and underlined. Highlights use the
 terminal's default background so transparency is preserved where supported.
 Channel topics wrap to the chat pane width and stay at the top while you scroll.
 On short terminals, the topic leaves room for at least one chat line when possible.
