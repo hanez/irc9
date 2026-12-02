@@ -190,6 +190,22 @@ At the save prompt, type a path and press Enter, or press Esc or Ctrl-G to
 cancel. Existing files are protected from overwrites.
 
 
+## Runtime options
+
+Type a command starting with `:` in the input line to use a command-line
+option inside irc9. Settings apply to the current session. To send a message
+that starts with a literal colon, type two colons.
+
+| Command | Action |
+| --- | --- |
+| `:colored` / `:nocolored` | Enable or disable nickname coloring for new lines and tree entries |
+| `:silent` / `:nosilent` | Hide or show future channel activity notices |
+| `:color RRGGBB` / `:nocolor` | Set the interface accent or restore the default cyan |
+| `:scrollback LINES` / `:noscrollback` | Resize scrollback in every window or restore the 500-line default. Reducing the limit discards the oldest lines |
+| `:history` / `:nohistory` | Enable or disable saving and browsing slash-command history |
+| `:version` | Show the program version in the current window |
+| `:help` | List the runtime options in the current window |
+
 ## Commands
 
 There is no command for changing settings — edit the config file and restart
