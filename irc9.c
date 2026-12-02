@@ -2845,10 +2845,10 @@ static void draw_tree(void)
                 if (treew > 3) {
                     terminal_move(y, 1);
                     fputs(w == curwin ? (terminal_color ? "\033[1;4m" : "\033[7m") : "\033[1m", stdout);
-                    putchar(s->connected ? '*' : ' ');
-                    if (s->tree_folded) putchar('+');
+                    char marker = s->connected ? '*' : ' ';
+                    putchar(s->tree_folded ? '+' : marker);
                     long long unread = server_unread_messages(s);
-                    int columns = treew - 3 - s->tree_folded;
+                    int columns = treew - 3;
                     char count[32] = "";
                     int count_width = unread ? snprintf(count, sizeof count, " (%lld)", unread) : 0;
                     if (count_width > columns) count_width = 0;
