@@ -174,8 +174,8 @@ MODE, TOPIC, and INVITE events are shown in the relevant window.
 | --- | --- |
 | `Tab` | complete a `/` command or a nick; press again to cycle matches (recently completed nicks come first) |
 | `Ctrl+Left` / `Ctrl+Right` | move to the previous / next word in the input line |
-| `Ctrl+Up` / `Ctrl+Down` | scroll the channel tree by one row |
-| `ctrl-n` / `ctrl-p` | next / previous visible window (tree order, wraps around) |
+| `Ctrl+PgUp` / `Ctrl+PgDn` | scroll the channel tree by one row |
+| `Ctrl+N` or `Ctrl+Down` / `Ctrl+P` or `Ctrl+Up` | next / previous visible window (tree order, wraps around) |
 | Enter | with empty input, fold or unfold a server, or toggle a chat’s sticky status (`*` after its name) |
 | `Ctrl+O` | toggle hiding inactive channels and private chats with no unread messages. Active and sticky chats stay visible when their server is unfolded |
 | `PageUp` / `PageDown` | scroll the current window |

@@ -3201,10 +3201,11 @@ static void terminal_read_keys(void)
                 continue;
             }
             if (sequence == -1) continue;
-            int ctrl_arrow = sequence == '[' && number == 1 && modifier == 5;
+            int ctrl = sequence == '[' && modifier == 5;
+            int ctrl_arrow = ctrl && number == 1;
             switch (c) {
-            case 'A': c = ctrl_arrow ? KEY_TREE_UP : KEY_UP; break;
-            case 'B': c = ctrl_arrow ? KEY_TREE_DOWN : KEY_DOWN; break;
+            case 'A': c = ctrl_arrow ? 0x10 : KEY_UP; break;
+            case 'B': c = ctrl_arrow ? 0x0e : KEY_DOWN; break;
             case 'C': c = ctrl_arrow ? KEY_WORD_RIGHT : KEY_RIGHT; break;
             case 'D': c = ctrl_arrow ? KEY_WORD_LEFT : KEY_LEFT; break;
             case 'H': c = KEY_HOME; break;
@@ -3214,8 +3215,8 @@ static void terminal_read_keys(void)
                 case 1: case 7: c = KEY_HOME; break;
                 case 3: c = KEY_DELETE; break;
                 case 4: case 8: c = KEY_END; break;
-                case 5: c = KEY_PPAGE; break;
-                case 6: c = KEY_NPAGE; break;
+                case 5: c = ctrl ? KEY_TREE_UP : KEY_PPAGE; break;
+                case 6: c = ctrl ? KEY_TREE_DOWN : KEY_NPAGE; break;
                 default: continue;
                 }
                 break;
