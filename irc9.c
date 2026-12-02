@@ -2545,7 +2545,7 @@ static void handle_key(int c)
     }
     if (c != '\t') comp_active = 0;
     if (c == '\t') { complete_input(); return; }
-    if (c == 0x08) { /* ctrl-h */
+    if (c == 0x0f) { /* ctrl-o */
         hide_read_windows = !hide_read_windows;
         position_tree(0, 1);
         dirty = 1;

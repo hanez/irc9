@@ -177,7 +177,7 @@ MODE, TOPIC, and INVITE events are shown in the relevant window.
 | `Ctrl+Up` / `Ctrl+Down` | scroll the channel tree by one row |
 | `ctrl-n` / `ctrl-p` | next / previous visible window (tree order, wraps around) |
 | Enter | with empty input, fold or unfold a server, or toggle a chat’s sticky status (`*` after its name) |
-| `Ctrl+H` | toggle hiding inactive channels and private chats with no unread messages. Active and sticky chats stay visible when their server is unfolded |
+| `Ctrl+O` | toggle hiding inactive channels and private chats with no unread messages. Active and sticky chats stay visible when their server is unfolded |
 | `PageUp` / `PageDown` | scroll the current window |
 | `ctrl-l` | clear the screen (history stays scrollable) |
 | `ctrl-t` | toggle copy view, which hides the tree, chat timestamps, and sender names |
