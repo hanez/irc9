@@ -11,10 +11,6 @@ CFLAGS  += -DUSE_OPENSSL $(shell pkg-config --cflags openssl)
 LDLIBS  += $(shell pkg-config --libs openssl)
 endif
 
-ifeq ($(AUTOJOIN),1)
-CPPFLAGS += -DUSE_AUTOJOIN
-endif
-
 irc9: irc9.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -D_DARWIN_C_SOURCE -o $@ $< $(LDLIBS)
 
