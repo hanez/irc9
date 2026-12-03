@@ -2484,7 +2484,7 @@ static void do_command(Window *window, char *line)
         appendf(t, "keys: ctrl-n / ctrl-p switch windows, pgup/pgdn scroll, ctrl-l clear screen");
         appendf(t, "      ctrl-up / ctrl-down scroll the channel tree");
         appendf(t, "      ctrl-s save scrollback, ctrl-t toggle copy view");
-        appendf(t, "      ctrl-y hide or show the channel tree");
+        appendf(t, "      ctrl-y hide or show the channel tree and topic");
     } else {
         if (window) appendf(window, "* unknown command: /%s", cmd);
     }
@@ -3142,7 +3142,7 @@ static void draw_pane_sides(void)
 static int layout_topic(int draw)
 {
     int width = cols - treew - (copy_view ? 0 : 2);
-    if (!curwin || curwin->type != W_CHANNEL || mainh < 1 || width < 1)
+    if (tree_hidden || !curwin || curwin->type != W_CHANNEL || mainh < 1 || width < 1)
         return 0;
 
     const char *topic = curwin->topic[0] ? curwin->topic : "(no topic)";
