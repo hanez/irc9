@@ -295,10 +295,11 @@ def convert(config, silent=False):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("-s", "--silent", action="store_true", help="emit only converted config")
-    cli.add_argument("config", type=Path, help="path to the Irssi config")
+    cli.add_argument("config", nargs="?", type=Path, help="path to the Irssi config (default: ~/.irssi/config)")
     args = cli.parse_args()
     try:
-        output = convert(Parser(args.config.read_bytes()).block(), silent=args.silent)
+        path = args.config if args.config is not None else Path.home() / ".irssi" / "config"
+        output = convert(Parser(path.read_bytes()).block(), silent=args.silent)
         sys.stdout.buffer.write(output.encode("utf-8", errors="surrogateescape"))
     except (OSError, ValueError, RecursionError) as error:
         cli.exit(1, f"irssi2irc9: {error}\n")

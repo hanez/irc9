@@ -136,15 +136,17 @@ Create `~/.irc9` and copy `config-example` to `~/.irc9/config` as a starting poi
 
 Run [`irssi2irc9`](irssi2irc9) with Python 3 to convert an Irssi config.
 The tool writes the irc9 config to stdout and diagnostics to stderr.
+It reads `~/.irssi/config` by default. Pass a path to convert a different file.
 
 ```sh
-./irssi2irc9 ~/.irssi/config
+./irssi2irc9
+./irssi2irc9 /path/to/irssi/config
 ```
 
-or finally:
+To save the default conversion directly to the irc9 config file, run
 
 ```sh
-./irssi2irc9 -s ~/.irssi/config > ~/.irc9/config
+./irssi2irc9 -s > ~/.irc9/config
 ```
 
 Pass `-s` or `--silent` to suppress conversion warnings and the generated
