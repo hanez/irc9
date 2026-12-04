@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Convert an Irssi config to irc9 syntax. Diagnostics go to stderr."""
+
+import argparse
+from pathlib import Path
+import re
+import sys
+
+
+TOKEN = re.compile(
+    rb"""\s+|\#[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\]|\\[\s\S])*"|'[^']*'"""
+    rb"""|[{}()=;,]|[^\s{}()=;,'"\#]+"""
+)
+ESCAPE = re.compile(rb"\\([0-7]{1,3}|[\s\S])")
+ESCAPES = {b"b": b"\b", b"f": b"\f", b"n": b"\n", b"r": b"\r",
+           b"t": b"\t", b"v": b"\v", b"a": b"\a"}
+
+
+def unescape(match):
+    value = match[1]
+    if b"0" <= value[:1] <= b"7":
+        return bytes([int(value, 8) & 255])
+    return ESCAPES.get(value, value)
+
+
+class Parser:
+    def __init__(self, source):
+        self.source = source
+        self.position = 0
+        self.advance()
+
+    def advance(self):
+        while self.position < len(self.source):
+            self.start = self.position
+            match = TOKEN.match(self.source, self.position)
+            if not match:
+                self.fail("invalid token or unterminated string")
+            self.position = match.end()
+            token = match[0]
+            if token.startswith(b"/*") and not token.endswith(b"*/"):
+                self.fail("unterminated comment")
+            if token.isspace() or token.startswith((b"#", b"/*")):
+                continue
+            self.token = token
+            return
+        self.start = self.position
+        self.token = None
+
+    def fail(self, message):
+        line = self.source.count(b"\n", 0, self.start) + 1
+        raise ValueError(f"line {line}: {message}")
+
+    def scalar(self):
+        token = self.token
+        if token is None or token in (b"{", b"}", b"(", b")", b"=", b";", b","):
+            self.fail("expected a key or value")
+        self.advance()
+        if token.startswith(b'"'):
+            token = ESCAPE.sub(unescape, token[1:-1])
+        elif token.startswith(b"'"):
+            token = token[1:-1]
+        return token.decode("utf-8", errors="surrogateescape")
+
+    def value(self):
+        if self.token == b"{":
+            self.advance()
+            return self.block(b"}")
+        if self.token == b"(":
+            self.advance()
+            values = []
+            while self.token != b")":
+                values.append(self.value())
+                if self.token == b",":
+                    self.advance()
+            self.advance()
+            return values
+        return self.scalar()
+
+    def block(self, end=None):
+        values = {}
+        while self.token != end:
+            key = self.scalar().lower()
+            if self.token != b"=":
+                self.fail("expected '='")
+            self.advance()
+            values[key] = self.value()
+            if self.token == b";":
+                self.advance()
+        if end is not None:
+            self.advance()
+        return values
+
+
+def print_warning(message):
+    print(f"irssi2irc9: {message}", file=sys.stderr)
+
+
+def section(block, key, kind):
+    value = block.get(key, kind())
+    if not isinstance(value, kind):
+        raise ValueError(f"invalid {key} section or field")
+    return value
+
+
+def enabled(block, key):
+    return section(block, key, str).lower() in {"yes", "true", "on", "1"}
+
+
+def byte_length(value):
+    return len(value.encode("utf-8", errors="surrogateescape"))
+
+
+def word(value, limit):
+    return bool(value) and byte_length(value) < limit and not any(
+        char.isspace() or ord(char) < 32 for char in value
+    )
+
+
+def line_value(value):
+    return not any(char in value for char in "\x00\r\n")
+
+
+def identity(settings, network, warn):
+    for source, target, limit in (("nick", "nick", 64), ("user_name", "user", 64),
+                                  ("real_name", "real", 128)):
+        override = {"user_name": "username", "real_name": "realname"}.get(source, source)
+        value = section(network, override, str) or section(settings, source, str)
+        if not value:
+            yield f"{target} irc9" if target != "real" else "real irc9 user"
+            continue
+        if target == "real" and line_value(value):
+            words = re.findall(r"[^ \t]+", value)
+            if len(words) > 2:
+                warn("irc9 reads only the first two words of a real name")
+            value = " ".join(words[:2])
+            if value and byte_length(value) < limit:
+                yield f"real {value}"
+                continue
+        elif target != "real" and word(value, limit):
+            yield f"{target} {value}"
+            continue
+        raise ValueError(f"cannot represent {source} in irc9")
+
+
+def startup_commands(value, warn):
+    # Irssi expands variables and aliases in autosendcmd. Translate literal
+    # commands whose irc9 equivalents take the same arguments.
+    commands = []
+    for part in re.split(r"(?<!\\);", value):
+        part = part.strip().lstrip("/^").lstrip().replace(r"\;", ";")
+        if not part:
+            continue
+        command, *arguments = part.split(maxsplit=1)
+        command = command.lower()
+        args = arguments[0] if arguments else ""
+        if command in {"quote", "raw"}:
+            converted = f"/raw {args}" if args else ""
+        elif command in {"join", "j", "nickserv", "chanserv"}:
+            verb = "JOIN" if command == "j" else command.upper()
+            converted = f"/raw {verb} {args}" if args else ""
+        elif command in {"msg", "notice", "mode", "query", "away", "nick",
+                         "who", "whois", "invite", "motd", "ctcp"}:
+            converted = f"/{command}" + (f" {args}" if args else "")
+        else:
+            converted = ""
+        if (
+            converted
+            and line_value(part) and "$" not in part
+            and not re.search(r",[ \t]*/", converted)
+            and byte_length(converted) < 512
+        ):
+            commands.append(converted)
+        else:
+            warn("omitted an autosendcmd command without a direct irc9 equivalent")
+    return commands
+
+
+def sasl_line(network, warn):
+    mechanism = section(network, "sasl_mechanism", str).lower()
+    if not mechanism:
+        return None
+    username = section(network, "sasl_username", str)
+    password = section(network, "sasl_password", str)
+    if mechanism == "plain" and word(username, 64) and word(password, 128):
+        return f"sasl {username} {password}"
+    warn("omitted SASL settings that irc9 cannot represent")
+    return None
+
+
+def convert(config, silent=False):
+    def warn(message):
+        if not silent:
+            print_warning(message)
+
+    settings = section(config, "settings", dict)
+    core = section(settings, "core", dict)
+    networks = section(config, "chatnets", dict)
+    channels = section(config, "channels", list)
+    servers = section(config, "servers", list)
+    if not all(isinstance(item, dict) for item in servers + channels):
+        raise ValueError("servers and channels must contain blocks")
+    active_channels = {}
+    for channel in channels:
+        if enabled(channel, "autojoin"):
+            network = section(channel, "chatnet", str).lower()
+            active_channels.setdefault(network, []).append(channel)
+
+    lines = [] if silent else ["# Converted from Irssi by irssi2irc9."]
+    if set(config) - {"servers", "channels", "chatnets", "settings"}:
+        warn("omitted Irssi-specific sections such as aliases and window layouts")
+    if any(not enabled(server, "autoconnect") for server in servers):
+        warn("irc9 connects to every listed server, including Irssi fallback servers")
+    seen_networks = set()
+    previous_identity = None
+    for server in servers:
+        host = section(server, "address", str)
+        name = section(server, "chatnet", str)
+        key = name.lower()
+        network = section(networks, key, dict)
+        protocol = section(network, "type", str).lower()
+        if protocol and protocol != "irc":
+            warn("omitted a non-IRC server")
+            continue
+        if not word(host, 128):
+            raise ValueError("server address is missing or cannot be represented")
+        tls = enabled(server, "use_tls") or enabled(server, "use_ssl")
+        if enabled(server, "starttls"):
+            warn("omitted a STARTTLS server since irc9 supports only direct TLS")
+            continue
+        seen_networks.add(key)
+        port = section(server, "port", str)
+        if not port or port == "0":
+            port = "6697" if tls else "6667"
+        if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
+            raise ValueError("invalid server port")
+        if section(server, "password", str):
+            warn("omitted a server password since irc9 has no registration PASS setting")
+        if any(field.startswith(("tls_", "ssl_")) for field in server):
+            warn("irc9 uses its own TLS verification and certificate settings")
+        if lines:
+            lines.append("")
+        current_identity = tuple(identity(core, network, warn))
+        if current_identity != previous_identity:
+            lines.extend(current_identity)
+            previous_identity = current_identity
+        lines.append(f"server {host} {int(port)}" + (" ssl" if tls else ""))
+        if name:
+            if not line_value(name) or not name.strip():
+                raise ValueError("invalid chat network display name")
+            lines.append(f"name {name.strip()}")
+        sasl = sasl_line(network, warn)
+        if sasl:
+            lines.append(sasl)
+        autosendcmd = section(server, "autosendcmd", str) if "autosendcmd" in server else (
+            section(network, "autosendcmd", str)
+        )
+        commands = startup_commands(autosendcmd, warn)
+        usermode = section(network, "usermode", str) or section(core, "usermode", str)
+        nick = current_identity[0].split(" ", 1)[1]
+        if usermode:
+            if re.fullmatch(r"[+-][A-Za-z+-]+", usermode):
+                commands.insert(0, f"/mode {nick} {usermode}")
+            else:
+                warn("omitted an unsupported user mode")
+        joins = []
+        for channel in active_channels.get(key, []):
+            channel_name = section(channel, "name", str)
+            if (not word(channel_name, 128) or channel_name[0] not in "#&+!"
+                    or "," in channel_name):
+                raise ValueError("invalid autojoin channel name")
+            post_join = startup_commands(section(channel, "autosendcmd", str), warn)
+            password = section(channel, "password", str)
+            if password:
+                if not word(password, 128) or "," in password:
+                    raise ValueError("cannot represent an autojoin channel password")
+                commands.append(f"/raw JOIN {channel_name} {password}")
+                if post_join:
+                    warn("omitted post-join commands for a keyed channel")
+            else:
+                joins.append(f"channel {channel_name}" +
+                             (" " + ",".join(post_join) if post_join else ""))
+        if commands:
+            lines.append("autocommand " + ",".join(commands))
+        lines.extend(joins)
+
+    if not seen_networks:
+        raise ValueError("no IRC servers to convert")
+    if active_channels.keys() - seen_networks:
+        warn("omitted autojoin channels without a matching IRC server")
+    if any(byte_length(line) > 1022 for line in lines):
+        raise ValueError("generated config line exceeds irc9's line length limit")
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("-s", "--silent", action="store_true", help="emit only converted config")
+    cli.add_argument("config", type=Path, help="path to the Irssi config")
+    args = cli.parse_args()
+    try:
+        output = convert(Parser(args.config.read_bytes()).block(), silent=args.silent)
+        sys.stdout.buffer.write(output.encode("utf-8", errors="surrogateescape"))
+    except (OSError, ValueError, RecursionError) as error:
+        cli.exit(1, f"irssi2irc9: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
