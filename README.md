@@ -28,12 +28,14 @@ the channel tree and divider. For example, `./irc9 --color FF8800` uses
 orange on terminals with true-color support.
 Use `--scrollback LINES` to set how many lines each window retains. The default
 is 500 lines. For example, `./irc9 --scrollback 2000` keeps 2000 lines per window.
-Use `--history` to save submitted slash and colon commands to `~/.irc9_history` and
+Use `--history` to save submitted slash and colon commands to `~/.irc9/history` and
 recall the 256 most recent commands with Up and Down across sessions.
 
-With no config path, irc9 looks next to the executable, in this order:
-`irc9rc`, `config`, then `~/.irc9rc`. Paths are relative to the binary, not to
-the current working directory.
+With no config path, irc9 reads `~/.irc9/config`. Pass a config file path
+on the command line to use a different file. When irc9 uses the default config
+path, it moves an existing `~/.irc9rc` to `~/.irc9/config` if the destination
+is absent. When history is enabled, it similarly moves `~/.irc9_history` to
+`~/.irc9/history` if the destination is absent.
 
 Connection attempts (DNS, connect and TLS handshake) run in the background, so
 the interface opens and stays usable even when the network is down or DNS is
@@ -126,8 +128,7 @@ TLS certificates are verified against a system CA bundle when one is found.
 If no usable bundle is available, verification is disabled rather than
 blocking the connection.
 
-Build yours by copying `irc9rc-example` to `irc9rc` next to the binary (or to
-`~/.irc9rc`).
+Create `~/.irc9` and copy `irc9rc-example` to `~/.irc9/config` as a starting point.
 
 ## Layout
 

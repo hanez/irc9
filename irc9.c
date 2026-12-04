@@ -19,9 +19,6 @@
 #endif
 
 #include <ctype.h>
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -38,6 +35,7 @@
 #include <strings.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
@@ -2029,17 +2027,43 @@ static void history_add(const char *s)
     hist_cur = -1;
 }
 
+static int user_file_path(char *path, size_t size, const char *name,
+                          const char *legacy_name)
+{
+    const char *home = getenv("HOME");
+    char dir[PATH_MAX], legacy[PATH_MAX];
+    if (!home || !*home ||
+        snprintf(dir, sizeof dir, "%s/.irc9", home) >= (int)sizeof dir ||
+        snprintf(path, size, "%s/%s", dir, name) >= (int)size ||
+        snprintf(legacy, sizeof legacy, "%s/%s", home, legacy_name) >= (int)sizeof legacy) {
+        fprintf(stderr, "irc9: cannot locate ~/.irc9/%s\n", name);
+        return -1;
+    }
+
+    if (mkdir(dir, 0700) < 0 && errno != EEXIST) {
+        fprintf(stderr, "irc9: cannot create %s: %s\n", dir, strerror(errno));
+        return -1;
+    }
+
+    /* Publish the new name without replacing an existing file. */
+    if (link(legacy, path) == 0) {
+        if (unlink(legacy) < 0 && errno != ENOENT)
+            fprintf(stderr, "irc9: cannot remove %s: %s\n", legacy, strerror(errno));
+    } else if (errno != EEXIST && errno != ENOENT) {
+        fprintf(stderr, "irc9: cannot move %s to %s: %s\n",
+                legacy, path, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
 static void history_load(void)
 {
     static int loaded;
     if (loaded) return;
 
-    const char *home = getenv("HOME");
-    if (!home || !*home ||
-        snprintf(history_path, sizeof history_path, "%s/.irc9_history", home)
-            >= (int)sizeof history_path) {
+    if (user_file_path(history_path, sizeof history_path, "history", ".irc9_history") < 0) {
         history_path[0] = 0;
-        fprintf(stderr, "irc9: cannot locate ~/.irc9_history\n");
         return;
     }
 
@@ -3381,37 +3405,6 @@ static void on_signal(int sig)
     if (sig == SIGTERM) quit_flag = 1;
 }
 
-/* Explicit argument wins; otherwise look next to the executable first. */
-static const char *find_config(void)
-{
-    static const char *names[] = { "irc9rc", "config" };
-    static char exe[1024], dir[1024], path[1200], home_path[512];
-    exe[0] = 0;
-
-#ifdef __APPLE__
-    uint32_t size = sizeof exe;
-    if (_NSGetExecutablePath(exe, &size) != 0) exe[0] = 0;
-#elif defined(__linux__)
-    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
-    if (n > 0) exe[n] = 0; else exe[0] = 0;
-#endif
-
-    char *slash = *exe ? strrchr(exe, '/') : NULL;
-    if (slash) {
-        size_t dlen = (size_t)(slash - exe) + 1;
-        memcpy(dir, exe, dlen);
-        dir[dlen] = 0;
-        for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
-            snprintf(path, sizeof path, "%s%s", dir, names[i]);
-            if (access(path, R_OK) == 0) return path;
-        }
-    }
-
-    const char *home = getenv("HOME");
-    snprintf(home_path, sizeof home_path, "%s/.irc9rc", home ? home : ".");
-    return home_path;
-}
-
 static void print_usage(FILE *out, const char *program)
 {
     fprintf(out, "usage: %s [-h|--help] [-v|--version] [-s|--silent] "
@@ -3460,7 +3453,12 @@ int main(int argc, char **argv)
             return 1;
         }
     }
-    if (!path) path = find_config();
+    char default_config[PATH_MAX];
+    if (!path) {
+        if (user_file_path(default_config, sizeof default_config, "config", ".irc9rc") < 0)
+            return 1;
+        path = default_config;
+    }
 
     signal(SIGPIPE, SIG_IGN);
     signal(SIGINT, on_signal);
