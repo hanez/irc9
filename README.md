@@ -130,6 +130,30 @@ blocking the connection.
 
 Create `~/.irc9` and copy `config-example` to `~/.irc9/config` as a starting point.
 
+## Tools
+
+### Convert an Irssi configuration
+
+Run [`irssi2irc9`](irssi2irc9) with Python 3 to convert an Irssi config.
+The tool writes the irc9 config to stdout and diagnostics to stderr.
+
+```sh
+./irssi2irc9 ~/.irssi/config > irc9.conf
+```
+
+Pass `-s` or `--silent` to suppress conversion warnings and the generated
+header comment. Errors still appear on stderr.
+
+The converter carries over IRC servers, ports, direct TLS, user identities,
+SASL PLAIN credentials, and autojoin channels. It translates supported network
+and server `autosendcmd` commands into irc9 `autocommand` entries. Supported
+channel commands run after joining unkeyed channels.
+
+Review the converted file before running `./irc9 irc9.conf`. irc9 connects to
+every listed server, including entries that Irssi used as fallbacks. Irssi
+aliases, window layouts, STARTTLS, and server registration passwords have no
+direct equivalent in the generated config.
+
 ## Fun scripts
 
 Build with `make WITH_FUN=1` to embed Fun. This uses the installed Fun headers
