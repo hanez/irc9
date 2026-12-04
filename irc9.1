@@ -1,0 +1,222 @@
+.TH IRC9 1
+.SH NAME
+irc9 \- terminal IRC client
+.SH SYNOPSIS
+.B irc9
+.RB [ \-s ]
+.RB [ \-C ]
+.RB [ \-c
+.IR RRGGBB ]
+.RB [ \-\-scrollback
+.IR lines ]
+.RB [ \-\-history ]
+.RB [ \-\-scripts
+.IR directory ]
+.RI [ config ]
+.br
+.B irc9
+.BR \-h " | " \-v
+.SH DESCRIPTION
+.B irc9
+is a console IRC client for ANSI-compatible terminals.
+The left pane shows servers, channels, and private chats.
+The right pane shows the current window's topic and timestamped scrollback.
+Type a message in a channel or private chat and press Enter to send it.
+Connection attempts run in the background and failed connections are retried.
+.PP
+At startup, irc9 creates its configuration and scripts directories if needed.
+With no explicit
+.I config
+path, it reads
+.IR ~/.irc9/config .
+If that file is absent, irc9 moves the legacy
+.I ~/.irc9rc
+file into place when available.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Print the version and usage.
+.TP
+.BR \-v ", " \-\-version
+Print the version.
+.TP
+.BR \-s ", " \-\-silent
+Hide join, part, quit, sync, nickname-change, and mode-change notices.
+.TP
+.BR \-C ", " \-\-colored
+Color nicknames in chat and nicklists. Your own nickname appears in green.
+.TP
+.BR \-c ", " \-\-color " " \fIRRGGBB\fP
+Set the interface accent to a six-digit hexadecimal RGB value.
+The default is cyan.
+.TP
+.BI \-\-scrollback " lines"
+Set the number of lines retained per window. The default is 500.
+.TP
+.B \-\-history
+Save slash and colon commands and recall the most recent 256 with Up and Down.
+If the history file is absent, irc9 moves
+.I ~/.irc9_history
+into place when available.
+.TP
+.BI \-\-scripts " directory"
+Read Fun scripts from the specified directory.
+This option requires a build with Fun support.
+.SH CONFIGURATION
+Use one directive per line.
+Blank lines and whole-line comments beginning with
+.B #
+are ignored.
+.TP
+.BR nick " " \fInickname\fP ", " user " " \fIusername\fP ", " real " " \fIname\fP
+Set identity values for subsequent server entries.
+.B real
+reads up to two whitespace-separated words.
+.TP
+.BI server " host " \fR[\fIport\fR]\ [\fBssl\fR|\fBtls\fR]
+Connect to this host. The default port is 6667.
+To enable direct TLS, specify the port followed by
+.B ssl
+or
+.BR tls .
+TLS requires a build with OpenSSL.
+Certificates are verified when irc9 finds a usable system CA bundle.
+.TP
+.BI name " display-name"
+Set the preceding server's label in the tree. The hostname is the default.
+.TP
+.BI sasl " account password"
+Enable SASL PLAIN for the preceding server.
+.TP
+.BI blacklist " nick[,nick...]"
+Suppress incoming messages and notices from these nicknames on the
+preceding server. Matches are case-insensitive.
+.TP
+.BI autocommand " command[,/command...]"
+Run commands after successful registration, including on reconnect,
+before startup channel joins.
+The first command can be an IRC protocol line or a slash command.
+Use
+.B /raw
+for subsequent IRC protocol lines.
+.TP
+.BI channel " #name " \fR[\fI/command\fR[,\fI/command\fR...]]
+Join this channel on the preceding server after registration.
+Optional commands run in the channel window after the server confirms the join.
+.TP
+.BR strip_formatting " " on | off
+Strip IRC formatting from messages and topics. The default is
+.BR on .
+.PP
+In command lists, a comma followed by a slash, with optional spaces or tabs
+between them, starts the next command.
+Commands in a list and startup JOINs are each spaced two seconds apart.
+.SH KEYS
+.TP
+.BR "Ctrl+N / Ctrl+Down" ", " "Ctrl+P / Ctrl+Up"
+Select the next or previous visible window.
+.TP
+.B Enter
+With empty input, fold or unfold the selected server or toggle the current
+chat's sticky status.
+.TP
+.B Ctrl+O
+Toggle visibility of inactive chats without unread messages.
+.TP
+.B Ctrl+Y
+Toggle the tree and channel topic.
+.TP
+.B "Ctrl+PgUp / Ctrl+PgDn"
+Scroll the tree by one row.
+.TP
+.B "Page Up / Page Down"
+Scroll the current window.
+.TP
+.B Tab
+Complete a slash command or nickname. Press again to cycle through matches.
+.TP
+.B "Ctrl+Left / Ctrl+Right"
+Move by one word in the input line.
+.TP
+.B Ctrl+L
+Clear the screen while keeping scrollback.
+.TP
+.B Ctrl+T
+Toggle copy view, which hides the tree, timestamps, and sender names.
+.TP
+.B Ctrl+S
+Save the current window's scrollback to a new text file.
+Enter a path or press Esc or Ctrl+G to cancel.
+.SH COMMANDS
+Use
+.B /help
+to list slash commands and
+.B :help
+to list runtime options.
+.TP
+.BI /join " #channel"
+Join a channel. Use
+.B /part
+to leave and
+.B /names
+to show the nicklist.
+.TP
+.BI /query " nick"
+Open or focus a private chat. Use
+.BI /msg " target text"
+to send a message or
+.B /close
+to close the current non-server window.
+.TP
+.BI /raw " line"
+Send an IRC protocol line to the current server.
+.TP
+.BI /fun " script [args]"
+Run a Fun script when Fun support is enabled. The
+.B .fun
+extension is optional.
+Scripts run synchronously with the client's permissions.
+.TP
+.BR /reconnect ", " /quit " " \fR[\fIreason\fR]
+Reconnect the current server or disconnect and exit, respectively.
+.PP
+Runtime settings include
+.BR :silent / :nosilent ,
+.BR :colored / :nocolored ,
+.BR :color / :nocolor ,
+.BR :scrollback / :noscrollback ,
+and
+.BR :history / :nohistory .
+They apply to the current session.
+.SH FILES
+.TP
+.I ~/.irc9/config
+Default configuration file.
+.TP
+.I ~/.irc9/history
+Saved slash and colon commands when history is enabled.
+.TP
+.I ~/.irc9/scripts/
+Default directory for Fun scripts.
+.SH EXAMPLES
+Connect to Libera Chat over TLS and join
+.BR #irc9 :
+.PP
+.nf
+nick example
+user example
+real Example User
+server irc.libera.chat 6697 ssl
+name Libera Chat
+channel #irc9
+.fi
+.PP
+Save these lines in
+.I irc9.conf
+and run
+.BR "irc9 irc9.conf" .
+The installed
+.B irssi2irc9
+tool can write an irc9 configuration to standard output from an Irssi config.
+.SH AUTHORS
+Armin Jenewein and Johannes Findeisen.
