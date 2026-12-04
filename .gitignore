@@ -7,7 +7,7 @@
 *.d
 *.dSYM/
 
-# Local configuration (use irc9rc-example as the template)
+# Local configuration (use config-example as the template)
 /irc9rc
 /config
 

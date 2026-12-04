@@ -128,7 +128,7 @@ TLS certificates are verified against a system CA bundle when one is found.
 If no usable bundle is available, verification is disabled rather than
 blocking the connection.
 
-Create `~/.irc9` and copy `irc9rc-example` to `~/.irc9/config` as a starting point.
+Create `~/.irc9` and copy `config-example` to `~/.irc9/config` as a starting point.
 
 ## Fun scripts
 
