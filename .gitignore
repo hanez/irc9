@@ -1,5 +1,6 @@
 # Build artifacts
 /irc9
+/.irc9-with-fun-*
 *.o
 *.a
 *.so

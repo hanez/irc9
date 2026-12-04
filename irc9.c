@@ -41,6 +41,10 @@
 #include <unistd.h>
 #include <wchar.h>
 #include <wctype.h>
+#ifdef WITH_FUN
+#include <fun/parser.h>
+#include <fun/vm.h>
+#endif
 #ifdef USE_OPENSSL
 #include <openssl/err.h>
 #include <openssl/ssl.h>
@@ -2131,6 +2135,9 @@ static void history_browse(int dir)
 
 static const char *const command_names[] = {
     "admin", "away", "ban", "clear", "close", "ctcp", "deop", "devoice",
+#ifdef WITH_FUN
+    "fun",
+#endif
     "help", "info", "invite", "join", "kick", "links", "list", "lusers",
     "me", "mode", "motd", "msg", "n", "names", "nick", "notice", "op",
     "leave", "part", "ping", "query", "quit", "raw", "reconnect", "stats", "time",
@@ -2296,6 +2303,145 @@ static Window *input_target(Window *window)
     if (!window || window->type == W_SERVER) return NULL;
     return window;
 }
+
+static void send_message(Window *target, const char *text)
+{
+    sendf(target->srv, "PRIVMSG %s :%s", target->name, text);
+    append_nickf(target, "<", target->srv->nick, "> ", "%s", text);
+}
+
+#ifdef WITH_FUN
+static const char *scripts_dir;
+
+static int fun_runtime_error(VM *vm)
+{
+    vm->exit_code = 1;
+    return 0;
+}
+
+static void fun_output(Window *window, const Value *value)
+{
+    Value message;
+    if (map_get_copy(value, "irc9_say", &message)) {
+        Window *target = input_target(window);
+        if (message.type != VAL_STRING || !*message.s ||
+            strpbrk(message.s, "\r\n") ||
+            (target && strlen(message.s) + strlen(target->name) + 12 > MAXLINE)) {
+            appendf(window, "* /fun: invalid irc9_say message");
+        } else if (!target) {
+            appendf(window, "* /fun: no message target in this window");
+        } else {
+            send_message(target, message.s);
+        }
+        free_value(message);
+        return;
+    }
+
+    char *text = value_to_string_alloc(value);
+    if (text) {
+        for (char *p = text; *p; p++)
+            if ((unsigned char)*p < ' ' || *p == 127) *p = ' ';
+        appendf(window, "%s", text);
+        free(text);
+    }
+}
+
+static void run_fun(Window *window, char *args)
+{
+    if (!window) return;
+    char *name = next_word(&args);
+    if (!name || strchr(name, '/') || strcmp(name, ".") == 0 ||
+        strcmp(name, "..") == 0 || strcmp(name, ".fun") == 0) {
+        appendf(window, "* usage: /fun script [args]");
+        return;
+    }
+    args += strspn(args, " \t");
+
+    char path[PATH_MAX];
+    const char *home = getenv("HOME");
+    if (!scripts_dir && (!home || !*home)) {
+        appendf(window, "* /fun: cannot locate ~/.irc9/scripts");
+        return;
+    }
+    size_t len = strlen(name);
+    const char *ext = len >= 4 && strcmp(name + len - 4, ".fun") == 0 ? "" : ".fun";
+    if (snprintf(path, sizeof path, "%s%s/%s%s", scripts_dir ? scripts_dir : home,
+                 scripts_dir ? "" : "/.irc9/scripts", name, ext) >= (int)sizeof path) {
+        appendf(window, "* /fun: script path is too long");
+        return;
+    }
+
+    struct stat st;
+    if (stat(path, &st) < 0 || !S_ISREG(st.st_mode)) {
+        appendf(window, "* /fun: cannot open script %s", path);
+        return;
+    }
+
+    Bytecode *script = parse_file_to_bytecode(path);
+    if (!script) {
+        char error[MAXLINE];
+        int line;
+        if (parser_last_error(error, sizeof error, &line, NULL))
+            appendf(window, "* /fun: %s:%d: %s", name, line, error);
+        else
+            appendf(window, "* /fun: cannot compile %s", path);
+        return;
+    }
+
+    VM *vm = xmalloc(sizeof *vm);
+    vm_init(vm);
+    vm->capture_output = 1;
+    vm->repl_on_error = 1;
+    vm->on_error_repl = fun_runtime_error;
+
+    Window *target = input_target(window);
+    struct {
+        const char *key;
+        const char *value;
+        char *saved;
+    } context[] = {
+        {"FUN_ARGS", args, NULL},
+        {"IRC9_NICK", window->srv->nick, NULL},
+        {"IRC9_SERVER", window->srv->host, NULL},
+        {"IRC9_TARGET", target ? target->name : "", NULL}
+    };
+
+    size_t published = 0;
+    while (published < sizeof context / sizeof *context) {
+        const char *previous = getenv(context[published].key);
+        if (previous) context[published].saved = dupstr(previous);
+        if (setenv(context[published].key, context[published].value, 1) < 0) {
+            free(context[published].saved);
+            break;
+        }
+        published++;
+    }
+
+    if (published == sizeof context / sizeof *context) {
+        vm_run(vm, script);
+        if (vm->exit_code)
+            appendf(window, "* /fun: %s exited with status %d", name, vm->exit_code);
+        else
+            for (int i = 0; i < vm->output_count; i++)
+                fun_output(window, &vm->output[i]);
+    } else {
+        appendf(window, "* /fun: cannot set script context: %s", strerror(errno));
+    }
+
+    while (published) {
+        published--;
+        const char *key = context[published].key;
+        char *saved = context[published].saved;
+        if (saved ? setenv(key, saved, 1) < 0 : unsetenv(key) < 0)
+            appendf(window, "* /fun: cannot restore %s: %s", key, strerror(errno));
+        free(saved);
+    }
+
+    vm_free(vm);
+    free(vm);
+    bytecode_free(script);
+}
+#endif
 
 static void do_command(Window *window, char *line)
 {
@@ -2477,6 +2623,10 @@ static void do_command(Window *window, char *line)
         for (Server *s = servers; s; s = s->next)
             sendf(s, "QUIT :%s", *q ? q : "irc9");
         quit_flag = 1;
+#ifdef WITH_FUN
+    } else if (strcasecmp(cmd, "fun") == 0) {
+        run_fun(window, q);
+#endif
     } else if (strcasecmp(cmd, "help") == 0) {
         Window *t = window ? window : server_window_owner()->windows;
         appendf(t, "commands: /join /part /leave /nick /msg /me /whois /n /names");
@@ -2485,6 +2635,9 @@ static void do_command(Window *window, char *line)
         appendf(t, "          /links /lusers /stats /ping /ctcp /op /deop");
         appendf(t, "          /voice /devoice /ban /unban /raw /close /wc /clear");
         appendf(t, "          /reconnect /quit /help");
+#ifdef WITH_FUN
+        appendf(t, "          /fun script [args]");
+#endif
         appendf(t, "keys: ctrl-n / ctrl-p switch windows, pgup/pgdn scroll, ctrl-l clear screen");
         appendf(t, "      ctrl-up / ctrl-down scroll the channel tree");
         appendf(t, "      ctrl-s save scrollback, ctrl-t toggle copy view");
@@ -2585,8 +2738,7 @@ static void submit_input(void)
         if (!t) {
             if (curwin) appendf(curwin, "* no target here; use /join or /msg");
         } else {
-            sendf(t->srv, "PRIVMSG %s :%s", t->name, line);
-            append_nickf(t, "<", t->srv->nick, "> ", "%s", line);
+            send_message(t, line);
         }
     }
 
@@ -3408,7 +3560,11 @@ static void on_signal(int sig)
 static void print_usage(FILE *out, const char *program)
 {
     fprintf(out, "usage: %s [-h|--help] [-v|--version] [-s|--silent] "
-                 "[-C|--colored] [-c|--color RRGGBB] [--scrollback LINES] [--history] [config]\n", program);
+                 "[-C|--colored] [-c|--color RRGGBB] [--scrollback LINES] [--history]"
+#ifdef WITH_FUN
+                 " [--scripts DIR]"
+#endif
+                 " [config]\n", program);
 }
 
 int main(int argc, char **argv)
@@ -3438,6 +3594,14 @@ int main(int argc, char **argv)
             accent_color = strtol(argv[i], NULL, 16);
         } else if (options && strcmp(arg, "--history") == 0) {
             history_enabled = 1;
+#ifdef WITH_FUN
+        } else if (options && strcmp(arg, "--scripts") == 0) {
+            if (++i == argc || !*argv[i] || strcmp(argv[i], "--") == 0) {
+                fprintf(stderr, "irc9: --scripts requires a directory path\n");
+                return 1;
+            }
+            scripts_dir = argv[i];
+#endif
         } else if (options && strcmp(arg, "--scrollback") == 0) {
             int limit = parse_scrollback_limit(++i < argc ? argv[i] : NULL);
             if (!limit) {

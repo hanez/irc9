@@ -11,8 +11,20 @@ CFLAGS  += -DUSE_OPENSSL $(shell pkg-config --cflags openssl)
 LDLIBS  += $(shell pkg-config --libs openssl)
 endif
 
-irc9: irc9.c
+WITH_FUN ?= 0
+ifeq ($(WITH_FUN),1)
+FUN_CPPFLAGS ?=
+FUN_LDLIBS   ?= -lfun_core -lm
+CPPFLAGS     += -DWITH_FUN $(FUN_CPPFLAGS)
+LDLIBS       += $(FUN_LDLIBS)
+endif
+
+irc9: irc9.c .irc9-with-fun-$(WITH_FUN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -D_DARWIN_C_SOURCE -o $@ $< $(LDLIBS)
+
+.irc9-with-fun-$(WITH_FUN):
+	rm -f .irc9-with-fun-*
+	touch $@
 
 install: irc9
 	install -d "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(MANDIR)/man1"
@@ -24,6 +36,6 @@ uninstall:
 #	rm -f "$(DESTDIR)$(MANDIR)/man1/irc9.1"
 
 clean:
-	rm -f irc9
+	rm -f irc9 .irc9-with-fun-*
 
 .PHONY: clean install uninstall

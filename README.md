@@ -130,6 +130,27 @@ blocking the connection.
 
 Create `~/.irc9` and copy `irc9rc-example` to `~/.irc9/config` as a starting point.
 
+## Fun scripts
+
+Build with `make WITH_FUN=1` to embed Fun. This uses the installed Fun headers
+and `libfun_core`. Set `FUN_CPPFLAGS` and `FUN_LDLIBS` if Fun is installed in
+a nonstandard location. A plain `make` builds without Fun.
+
+Put your scripts in `~/.irc9/scripts/` or start irc9 with `--scripts /path/to/scripts`
+to use another directory. For example, start with `./irc9 --scripts ./scripts`
+from this repository and type `/fun greet Ada` in a channel or query to run
+[`scripts/greet.fun`](scripts/greet.fun). The `.fun` extension is optional.
+
+Scripts run synchronously in a fresh VM with the same permissions as irc9.
+Use `env("FUN_ARGS")` for the remaining command text and `env("IRC9_NICK")`,
+`env("IRC9_SERVER")`, and `env("IRC9_TARGET")` for the current nick, server
+hostname, and channel or query name. The target is empty in a server window.
+
+Each value emitted by `print()` or `echo()` is displayed in the invoking
+window. To send a message to the current channel or query, emit
+`print({"irc9_say": "Hello!"})`. irc9 sends messages from successful runs
+through its normal chat handling.
+
 ## Layout
 
 ```
@@ -256,5 +277,5 @@ See [AUTHORS](AUTHORS) for project credits.
 
 Copyright 2026 Armin Jenewein
 
-The code of murx is licensed under the terms of the Apache-2.0 license. See
+The code of irc9 is licensed under the terms of the Apache-2.0 license. See
 LICENSE for details.
