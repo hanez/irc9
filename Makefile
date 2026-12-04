@@ -26,13 +26,15 @@ irc9: irc9.c .irc9-with-fun-$(WITH_FUN)
 	rm -f .irc9-with-fun-*
 	touch $@
 
-install: irc9
+install: irc9 irssi2irc9
 	install -d "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(MANDIR)/man1"
 	install -m 755 irc9 "$(DESTDIR)$(BINDIR)/irc9"
+	install -m 755 irssi2irc9 "$(DESTDIR)$(BINDIR)/irssi2irc9"
 #	install -m 644 irc9.1 "$(DESTDIR)$(MANDIR)/man1/irc9.1"
 
 uninstall:
 	rm -f "$(DESTDIR)$(BINDIR)/irc9"
+	rm -f "$(DESTDIR)$(BINDIR)/irssi2irc9"
 #	rm -f "$(DESTDIR)$(MANDIR)/man1/irc9.1"
 
 clean:
