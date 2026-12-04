@@ -2031,6 +2031,37 @@ static void history_add(const char *s)
     hist_cur = -1;
 }
 
+static int ensure_user_dir(const char *path)
+{
+    if (mkdir(path, 0700) == 0) return 0;
+    if (errno == EEXIST) {
+        struct stat st;
+        if (stat(path, &st) == 0) {
+            if (S_ISDIR(st.st_mode)) return 0;
+            errno = ENOTDIR;
+        }
+    }
+    fprintf(stderr, "irc9: cannot create %s: %s\n", path, strerror(errno));
+    return -1;
+}
+
+static void create_user_dirs(void)
+{
+    const char *home = getenv("HOME");
+    char dir[PATH_MAX], scripts[PATH_MAX];
+    if (!home || !*home) return;
+    if (snprintf(dir, sizeof dir, "%s/.irc9", home) >= (int)sizeof dir) {
+        fprintf(stderr, "irc9: cannot locate ~/.irc9\n");
+        return;
+    }
+    if (ensure_user_dir(dir) < 0) return;
+    if (snprintf(scripts, sizeof scripts, "%s/scripts", dir) >= (int)sizeof scripts) {
+        fprintf(stderr, "irc9: cannot locate ~/.irc9/scripts\n");
+        return;
+    }
+    ensure_user_dir(scripts);
+}
+
 static int user_file_path(char *path, size_t size, const char *name,
                           const char *legacy_name)
 {
@@ -2044,10 +2075,7 @@ static int user_file_path(char *path, size_t size, const char *name,
         return -1;
     }
 
-    if (mkdir(dir, 0700) < 0 && errno != EEXIST) {
-        fprintf(stderr, "irc9: cannot create %s: %s\n", dir, strerror(errno));
-        return -1;
-    }
+    if (ensure_user_dir(dir) < 0) return -1;
 
     /* Publish the new name without replacing an existing file. */
     if (link(legacy, path) == 0) {
@@ -3624,6 +3652,7 @@ int main(int argc, char **argv)
         path = default_config;
     }
 
+    create_user_dirs();
     signal(SIGPIPE, SIG_IGN);
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
