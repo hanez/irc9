@@ -539,7 +539,7 @@ static ActiveNick **active_nick_slot(Server *s, const char *nick)
 
 static int chat_color(const char *name)
 {
-    static const int palette[] = {4, 6, 7, 10, 12};
+    static const int palette[] = {2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
     uint32_t hash = 0;
     for (const unsigned char *c = (const unsigned char *)name; *c; c++)
         hash = hash * 33 + (unsigned char)tolower(*c);
@@ -3196,7 +3196,8 @@ static void terminal_accent(void)
 
 static int irc_to_ansi_color(int color)
 {
-    static const int map[] = {7, 0, 4, 2, 1, 1, 5, 3, 3, 2, 6, 6, 4, 5, 0, 7};
+    /* An offset of 60 selects the bright ANSI foreground or background. */
+    static const int map[] = {7, 0, 4, 2, 61, 1, 5, 3, 63, 62, 6, 66, 64, 65, 0, 7};
     return color >= 0 && color < 16 ? map[color] : 9;
 }
 
