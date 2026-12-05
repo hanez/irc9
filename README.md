@@ -77,6 +77,7 @@ name Libera Chat
 channel #irc9
 # channel #murx
 # channel #zynk
+# sticky #irc9,user1,user2
 
 # oftc
 # server irc.oftc.net 6697 ssl

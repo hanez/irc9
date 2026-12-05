@@ -144,6 +144,7 @@ typedef struct Server {
     char sasl_user[NICKLEN];
     char sasl_pass[128];
     char *autocommand;
+    char *startup_sticky;
     const char *next_autocommand;
     struct timespec autocommand_at;
     BlacklistedNick *blacklist;
@@ -844,6 +845,16 @@ static void load_config(const char *path)
                 fprintf(stderr, "irc9: blacklist requires a server and a list of nicknames\n");
             continue;
         }
+        if (strcasecmp(key, "sticky") == 0) {
+            if (save) save += strspn(save, " \t");
+            if (last && save && *save) {
+                free(last->startup_sticky);
+                last->startup_sticky = dupstr(save);
+            } else {
+                fprintf(stderr, "irc9: sticky requires a server and a list of channels and nicknames\n");
+            }
+            continue;
+        }
         if (strcasecmp(key, "autocommand") == 0) {
             if (save) save += strspn(save, " \t");
             if (last && save && valid_configured_commands(save, 1)) {
@@ -1481,6 +1492,25 @@ static void run_pending_autojoin_commands(Server *s)
         }
         return;
     }
+}
+
+static void apply_startup_sticky(Server *s)
+{
+    if (!s->startup_sticky || !s->connected || s->next_autocommand ||
+        s->autojoin || s->pending_autojoin)
+        return;
+
+    char *save;
+    for (char *name = strtok_r(s->startup_sticky, ", \t", &save); name;
+         name = strtok_r(NULL, ", \t", &save)) {
+        Window *w = window_find(s, name);
+        if (w && w->type != W_SERVER) {
+            w->sticky = 1;
+            dirty = 1;
+        }
+    }
+    free(s->startup_sticky);
+    s->startup_sticky = NULL;
 }
 
 static void handle_line(Server *s, char *line)
@@ -3710,6 +3740,7 @@ int main(int argc, char **argv)
             if (quit_flag) break;
             send_autojoin(s);
             run_pending_autojoin_commands(s);
+            apply_startup_sticky(s);
         }
 
         if (quit_flag) break;
@@ -3769,6 +3800,7 @@ int main(int argc, char **argv)
         free_autojoin(&s->pending_autojoin);
         free(s->name);
         free(s->autocommand);
+        free(s->startup_sticky);
         while (s->blacklist) {
             BlacklistedNick *entry = s->blacklist;
             s->blacklist = entry->next;

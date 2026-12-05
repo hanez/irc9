@@ -27,6 +27,8 @@ name Libera Chat
 channel #irc9
 # channel #murx
 # channel #zynk
+# Mark these chats sticky after this server's startup joins and commands finish.
+sticky #irc9,user1,user2
 
 # oftc
 # server irc.oftc.net 6697 ssl
