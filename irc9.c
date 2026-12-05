@@ -188,7 +188,15 @@ static Server *servers;
 static int connect_pipe[2] = { -1, -1 };
 static Window *curwin;
 static volatile sig_atomic_t quit_flag;
-static int dirty = 1;
+enum {
+    DRAW_TREE = 1 << 0,
+    DRAW_CHAT = 1 << 1,
+    DRAW_STATUS = 1 << 2,
+    DRAW_LAYOUT = 1 << 3,
+    DRAW_CONTENT = DRAW_TREE | DRAW_CHAT | DRAW_STATUS
+};
+static unsigned int dirty = DRAW_LAYOUT;
+static int input_column;
 static int input_dirty;
 static time_t status_minute;
 static int scrollback_limit = MAXSCROLL;
@@ -356,6 +364,7 @@ static Window *window_new(Server *s, const char *name, Wintype type)
     w->srv = s;
     w->lines = xalloc_array(scrollback_limit, sizeof *w->lines);
     window_insert(s, w);
+    dirty |= DRAW_TREE;
     monitor_query(w, '+');
     return w;
 }
@@ -417,7 +426,7 @@ static void focus_window(Window *w)
     curwin->scroll = 0;
     curwin->unread = 0;
     position_tree(0, 1);
-    dirty = 1;
+    dirty |= DRAW_CONTENT;
 }
 
 static void window_clear(Window *w)
@@ -427,7 +436,7 @@ static void window_clear(Window *w)
     w->nlines = 0;
     w->scroll = 0;
     w->unread = 0;
-    dirty = 1;
+    dirty |= DRAW_CONTENT;
 }
 
 static void window_close(Server *s, Window *w)
@@ -445,11 +454,12 @@ static void window_close(Server *s, Window *w)
     }
     if (s->reply_win == w) s->reply_win = NULL;
     if (curwin == w) {
+        if (saving) input_dirty = 1;
         saving = 0;
         focus_window(s->windows);
     }
     free(w);
-    dirty = 1;
+    dirty |= DRAW_CONTENT;
 }
 
 static char *strip_ircfmt(const char *s)
@@ -485,7 +495,7 @@ static void set_channel_topic(Window *w, const char *topic)
     char *plain = strip_formatting ? strip_ircfmt(topic) : NULL;
     snprintf(w->topic, sizeof w->topic, "%s", plain ? plain : topic);
     free(plain);
-    dirty = 1;
+    if (w == curwin) dirty |= DRAW_CHAT;
 }
 
 static void win_append_raw(Window *w, const char *text, int keep_formatting, size_t body_offset)
@@ -505,7 +515,7 @@ static void win_append_raw(Window *w, const char *text, int keep_formatting, siz
     w->lines[w->nlines++] = (ScrollLine){line, strlen(stamp) + body_offset};
     free(clean);
     if (w->scroll > 0 && w->scroll < scrollback_limit * MAXWRAPROWS) w->scroll++;
-    dirty = 1;
+    dirty |= w == curwin ? DRAW_CHAT : DRAW_TREE;
 }
 
 static void appendf(Window *w, const char *fmt, ...)
@@ -1239,6 +1249,7 @@ static void disconnect_server(Server *s)
     for (Window *w = s->windows; w; w = w->next)
         w->query_offline = 0;
     s->connected = 0;
+    dirty |= DRAW_TREE;
     s->next_autocommand = NULL;
     s->inlen = 0;
     s->cap_state = CAP_NONE;
@@ -1451,7 +1462,7 @@ static void remove_pending_autojoin(AutojoinChannel **link)
     *link = channel->next;
     free(channel->commands);
     free(channel);
-    dirty = 1;
+    dirty |= DRAW_TREE;
 }
 
 static AutojoinChannel **find_pending_join(Server *s, const char *name)
@@ -1468,7 +1479,7 @@ static void confirm_autojoin(Window *w)
     if (!*link) return;
 
     (*link)->joined = 1;
-    dirty = 1;
+    dirty |= DRAW_TREE;
     if ((*link)->next_command)
         run_autojoin_command(link, w);
     else
@@ -1506,7 +1517,7 @@ static void apply_startup_sticky(Server *s)
         Window *w = window_find(s, name);
         if (w && w->type != W_SERVER) {
             w->sticky = 1;
-            dirty = 1;
+            dirty |= DRAW_TREE;
         }
     }
     free(s->startup_sticky);
@@ -1685,7 +1696,7 @@ static void handle_line(Server *s, char *line)
         if (strcasecmp(nick, s->nick) == 0)
             snprintf(s->nick, sizeof s->nick, "%s", arg[0]);
         if (!silent && !in_channel) appendf(sw, "* %s is now known as %s", nick, arg[0]);
-        dirty = 1;
+        dirty |= DRAW_CONTENT;
         return;
     }
 
@@ -1714,7 +1725,7 @@ static void handle_line(Server *s, char *line)
             append_nickf(w, "* ", *nick ? nick : "server", " ", "sets mode %s on %s",
                          params, arg[0]);
         }
-        dirty = 1;
+        dirty |= DRAW_CONTENT;
         return;
     }
 
@@ -1943,6 +1954,7 @@ static void handle_line(Server *s, char *line)
     }
     if (strcmp(cmd, "221") == 0 && narg >= 2) {
         snprintf(s->umode, sizeof s->umode, "%s", arg[1]);
+        if (curwin && curwin->srv == s) dirty |= DRAW_STATUS;
         return;
     }
     if (strcmp(cmd, "305") == 0 || strcmp(cmd, "306") == 0) {
@@ -1968,6 +1980,7 @@ static void handle_line(Server *s, char *line)
     if (strcmp(cmd, "001") == 0) {
         int first_welcome = !s->connected;
         s->connected = 1;
+        dirty |= DRAW_TREE;
         appendf(sw, "%s", narg > 0 ? arg[narg - 1] : cmd);
         if (first_welcome && s->autocommand) {
             s->next_autocommand = s->autocommand;
@@ -1982,6 +1995,7 @@ static void handle_line(Server *s, char *line)
         if (len + 1 < sizeof s->nick) {
             s->nick[len] = '_';
             s->nick[len + 1] = 0;
+            if (curwin && curwin->srv == s) dirty |= DRAW_STATUS;
             sendf(s, "NICK %s", s->nick);
         }
         return;
@@ -2803,7 +2817,8 @@ static void submit_input(void)
     input[0] = 0;
     input_len = input_pos = 0;
     if (curwin) { curwin->scroll = 0; curwin->unread = 0; }
-    dirty = 1;
+    dirty |= DRAW_TREE | DRAW_CHAT;
+    input_dirty = 1;
 }
 
 static void save_scrollback(Window *w, const char *path)
@@ -2887,7 +2902,8 @@ static void handle_key(int c)
     if (saving) {
         if (c == 0x07 || c == 27 || c == '\n' || c == '\r') {
             saving = 0;
-            dirty = 1;
+            dirty |= DRAW_STATUS;
+            input_dirty = 1;
             if ((c == '\n' || c == '\r') && save_len)
                 save_scrollback(curwin, save_path);
         } else {
@@ -2899,7 +2915,8 @@ static void handle_key(int c)
         saving = 1;
         save_path[0] = 0;
         save_len = save_pos = 0;
-        dirty = 1;
+        dirty |= DRAW_STATUS;
+        input_dirty = 1;
         return;
     }
     if (c != '\t') comp_active = 0;
@@ -2907,7 +2924,7 @@ static void handle_key(int c)
     if (c == 0x0f) { /* ctrl-o */
         hide_read_windows = !hide_read_windows;
         position_tree(0, 1);
-        dirty = 1;
+        dirty |= DRAW_TREE;
         return;
     }
     if (c == 0x0e) { switch_window(1); return; }       /* ctrl-n */
@@ -2915,13 +2932,13 @@ static void handle_key(int c)
     if (c == 0x14) {                                   /* ctrl-t */
         copy_view = !copy_view;
         layout();
-        dirty = 1;
+        dirty |= DRAW_LAYOUT;
         return;
     }
     if (c == 0x19) {                                   /* ctrl-y */
         tree_hidden = !tree_hidden;
         layout();
-        dirty = 1;
+        dirty |= DRAW_LAYOUT;
         return;
     }
     if (c == 0x0c) {                                       /* ctrl-l */
@@ -2938,7 +2955,7 @@ static void handle_key(int c)
                 curwin->sticky = !curwin->sticky;
             hist_cur = -1;
             position_tree(0, 1);
-            dirty = 1;
+            dirty |= DRAW_TREE;
         } else {
             submit_input();
         }
@@ -2950,7 +2967,7 @@ static void handle_key(int c)
     if (c == KEY_TREE_UP || c == KEY_TREE_DOWN) {
         if (treew >= 2 && lines >= 6) {
             position_tree(c == KEY_TREE_UP ? -1 : 1, 0);
-            dirty = 1;
+            dirty |= DRAW_TREE;
         }
         return;
     }
@@ -2964,7 +2981,7 @@ static void handle_key(int c)
                 curwin->scroll = limit;
             else
                 curwin->scroll += step;
-            dirty = 1;
+            dirty |= DRAW_CHAT;
         }
         return;
     }
@@ -2973,7 +2990,7 @@ static void handle_key(int c)
             int height = mainh - layout_topic(0);
             curwin->scroll -= height > 1 ? height - 1 : 1;
             if (curwin->scroll < 0) curwin->scroll = 0;
-            dirty = 1;
+            dirty |= DRAW_CHAT;
         }
         return;
     }
@@ -2995,6 +3012,13 @@ static void layout(void)
 static void terminal_move(int row, int col)
 {
     printf("\033[%d;%dH", row + 1, col + 1);
+}
+
+static void erase_columns(int row, int col, int width)
+{
+    if (width <= 0) return;
+    terminal_move(row, col);
+    printf("\033[%dX", width);
 }
 
 static void terminal_repeat(int c, int count)
@@ -3196,6 +3220,8 @@ static void draw_tree(void)
 {
     int bottom = lines - 3;
     if (treew < 2 || lines < 6) return;
+    for (int row = 2; row < bottom; row++)
+        erase_columns(row, 1, treew - 2);
     draw_horizontal_border(1, 0, treew, "┌", "┐");
     terminal_accent();
     for (int row = 2; row < bottom; row++) {
@@ -3471,21 +3497,33 @@ static void draw_input(void)
     terminal_text(text + start, cols - 3);
     fputs("\033[K", stdout);
     if (x >= cols) x = cols - 1;
-    terminal_move(lines - 1, x);
+    input_column = x;
 }
 
 static void redraw(void)
 {
-    fputs("\033[?25l\033[0m\033[2J", stdout);
-    draw_title();
-    draw_tree();
-    if (chat_top > 1) draw_pane_divider(1, "┌", "┐");
-    draw_pane_sides();
-    draw_main();
-    if (lines >= 4) draw_pane_divider(lines - 3, "└", "┘");
-    draw_status();
-    draw_input();
-    fputs("\033[?25h", stdout);
+    if (!dirty && !input_dirty) return;
+
+    int full = dirty & DRAW_LAYOUT;
+    if (full) {
+        fputs("\033[?25l\033[0m\033[2J", stdout);
+        dirty |= DRAW_CONTENT;
+        input_dirty = 1;
+    }
+    if (dirty & DRAW_TREE) draw_tree();
+    if (dirty & DRAW_CHAT) {
+        for (int row = chat_top; row < chat_top + mainh; row++)
+            erase_columns(row, treew, cols - treew);
+        if (full && chat_top > 1) draw_pane_divider(1, "┌", "┐");
+        draw_pane_sides();
+        draw_main();
+        if (full && lines >= 4) draw_pane_divider(lines - 3, "└", "┘");
+        draw_title();
+    }
+    if (dirty & DRAW_STATUS) draw_status();
+    if (input_dirty) draw_input();
+    if (lines >= 4) terminal_move(lines - 1, input_column);
+    if (full) fputs("\033[?25h", stdout);
     fflush(stdout);
     dirty = 0;
     input_dirty = 0;
@@ -3500,7 +3538,7 @@ static void check_resize(void)
         lines = size.ws_row;
         cols = size.ws_col;
         layout();
-        dirty = 1;
+        dirty |= DRAW_LAYOUT;
     }
 }
 
@@ -3762,13 +3800,8 @@ int main(int argc, char **argv)
             if (fds[i].revents & (POLLIN | POLLHUP | POLLERR))
                 read_server(owner[i]);
 
-        if (dirty) redraw();
-        else if (input_dirty) {
-            if (!saving && now / 60 != status_minute) draw_status();
-            draw_input();
-            fflush(stdout);
-            input_dirty = 0;
-        }
+        if (!saving && now / 60 != status_minute) dirty |= DRAW_STATUS;
+        redraw();
     }
 
     terminal_finish();
