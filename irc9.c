@@ -94,6 +94,7 @@ typedef struct Window {
     int query_offline;
     int nlines;
     int unread;
+    int channel_color;
     int sticky;
     int scroll;
     int syncing;
@@ -536,22 +537,27 @@ static ActiveNick **active_nick_slot(Server *s, const char *nick)
     return slot;
 }
 
+static int chat_color(const char *name)
+{
+    static const int palette[] = {4, 6, 7, 10, 12};
+    uint32_t hash = 0;
+    for (const unsigned char *c = (const unsigned char *)name; *c; c++)
+        hash = hash * 33 + (unsigned char)tolower(*c);
+    return palette[hash % (sizeof palette / sizeof *palette)];
+}
+
 static void activate_nick(Server *s, const char *nick)
 {
     if (!*nick || strcasecmp(s->nick, nick) == 0) return;
     ActiveNick **slot = active_nick_slot(s, nick);
     if (*slot) return;
 
-    static const int palette[] = {4, 6, 7, 10, 12};
-    uint32_t hash = 0;
-    for (const unsigned char *c = (const unsigned char *)nick; *c; c++)
-        hash = hash * 33 + (unsigned char)tolower(*c);
-
     ActiveNick *entry = xmalloc(sizeof *entry);
     snprintf(entry->nick, sizeof entry->nick, "%s", nick);
-    entry->color = palette[hash % (sizeof palette / sizeof *palette)];
+    entry->color = chat_color(nick);
     entry->next = s->active_nicks;
     s->active_nicks = entry;
+    if (colored_nicks) dirty |= DRAW_TREE;
 }
 
 static void rename_active_nick(Server *s, const char *oldnick, const char *newnick)
@@ -1352,6 +1358,10 @@ static int parse_irc(char *line, char **prefix, char **cmd, char **argv, int max
 
 static void mark_unread_message(Window *w)
 {
+    if (w->type == W_CHANNEL && !w->channel_color) {
+        w->channel_color = chat_color(w->name);
+        if (colored_nicks) dirty |= DRAW_TREE;
+    }
     if (w != curwin && w->type != W_SERVER && w->unread < INT_MAX)
         w->unread++;
 }
@@ -3262,8 +3272,11 @@ static void draw_tree(void)
                 fputs(next_visible_window(w) ? "|-" : "\\-", stdout);
                 fputs("\033[0m", stdout);
                 if (w == curwin) fputs(terminal_color ? "\033[1;4m" : "\033[7m", stdout);
-                if (colored_nicks && terminal_color && w->type == W_QUERY)
-                    printf("\033[%dm", 30 + irc_to_ansi_color(nick_color(s, w->name, strlen(w->name))));
+                if (colored_nicks && terminal_color) {
+                    int color = w->type == W_QUERY
+                        ? nick_color(s, w->name, strlen(w->name)) : w->channel_color;
+                    if (color) printf("\033[%dm", 30 + irc_to_ansi_color(color));
+                }
                 int columns = treew - 6;
                 char suffix[32] = "";
                 if (w->unread) snprintf(suffix, sizeof suffix, "%s(%d)", w->sticky ? "*" : "", w->unread);
