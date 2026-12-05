@@ -277,6 +277,7 @@ instead.
 | `/msg nick text` | send a private message |
 | `/notice target text` | send a notice |
 | `/query [nick]` | open or focus a private-message window, or close the current private chat with no nick |
+| `/jump <#channel\|nick>` or `:jump <#channel\|nick>` | focus an open channel or private chat, preferring the current server |
 | `/whois nick` | show server information about a nick |
 | `/who [mask]` | request a user list |
 | `/me text` | send a CTCP ACTION |

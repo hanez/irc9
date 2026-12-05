@@ -2065,7 +2065,7 @@ static int is_option_command(const char *line)
 {
     static const char *const names[] = {
         "help", "version", "colored", "nocolored", "silent", "nosilent",
-        "history", "nohistory", "color", "nocolor", "scrollback", "noscrollback"
+        "history", "nohistory", "color", "nocolor", "scrollback", "noscrollback", "jump"
     };
     if (*line++ != ':') return 0;
     size_t len = strcspn(line, " \t");
@@ -2527,6 +2527,30 @@ static void run_fun(Window *window, char *args)
 }
 #endif
 
+static void jump_to_chat(Window *from, const char *name)
+{
+    if (!from) return;
+    if (!name) {
+        appendf(from, "* usage: /jump <#channel|nick>");
+        return;
+    }
+
+    Wintype type = is_channel(name) ? W_CHANNEL : W_QUERY;
+    Window *match = NULL;
+    for (Server *s = servers; s; s = s->next) {
+        for (Window *w = s->windows; w; w = w->next) {
+            if (w->type != type || strcasecmp(w->name, name) != 0) continue;
+            if (s == from->srv) {
+                focus_window(w);
+                return;
+            }
+            if (!match) match = w;
+        }
+    }
+    if (match) focus_window(match);
+    else appendf(from, "* no such chat: %s", name);
+}
+
 static void do_command(Window *window, char *line)
 {
     char *p = line + 1;
@@ -2537,7 +2561,10 @@ static void do_command(Window *window, char *line)
     snprintf(rest, sizeof rest, "%s", p);
     char *q = rest;
 
-    if (strcasecmp(cmd, "join") == 0 || strcasecmp(cmd, "j") == 0) {
+    if (strcasecmp(cmd, "jump") == 0) {
+        char *name = next_word(&q);
+        jump_to_chat(window, next_word(&q) ? NULL : name);
+    } else if (strcasecmp(cmd, "join") == 0 || strcasecmp(cmd, "j") == 0) {
         char *chan = next_word(&q);
         char chanbuf[CHANLEN];
         if (!chan || !window) return;
@@ -2718,7 +2745,7 @@ static void do_command(Window *window, char *line)
         appendf(t, "          /who /list /motd /time /version /admin /info");
         appendf(t, "          /links /lusers /stats /ping /ctcp /op /deop");
         appendf(t, "          /voice /devoice /ban /unban /raw /close /wc /clear");
-        appendf(t, "          /reconnect /quit /help");
+        appendf(t, "          /jump /reconnect /quit /help");
 #ifdef WITH_FUN
         appendf(t, "          /fun script [args]");
 #endif
@@ -2769,7 +2796,8 @@ static void do_option_command(Window *w, char *command)
     char *value = next_word(&command);
     if (!w || !name) return;
     if (next_word(&command) ||
-        (value && strcmp(name, "color") != 0 && strcmp(name, "scrollback") != 0)) {
+        (value && strcmp(name, "color") != 0 && strcmp(name, "scrollback") != 0 &&
+         strcmp(name, "jump") != 0)) {
         appendf(w, "* unexpected arguments for :%s", name);
         return;
     }
@@ -2779,9 +2807,11 @@ static void do_option_command(Window *w, char *command)
         if (strcmp(name, "help") == 0) {
             appendf(w, ":colored / :nocolored, :silent / :nosilent");
             appendf(w, ":color RRGGBB / :nocolor, :history / :nohistory");
-            appendf(w, ":scrollback LINES / :noscrollback, :version, :help");
+            appendf(w, ":scrollback LINES / :noscrollback, :jump TARGET, :version, :help");
             appendf(w, "Use /help for IRC commands.");
         }
+    } else if (strcmp(name, "jump") == 0) {
+        jump_to_chat(w, value);
     } else if (strcmp(name, "colored") == 0 || strcmp(name, "nocolored") == 0) {
         colored_nicks = name[0] != 'n';
     } else if (strcmp(name, "silent") == 0 || strcmp(name, "nosilent") == 0) {
