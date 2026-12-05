@@ -208,6 +208,7 @@ static int treew = TREEW, mainh = 1, chat_top = 1;
 static struct termios saved_terminal;
 static int terminal_active;
 static int terminal_color;
+static int terminal_256_colors;
 static int colored_nicks;
 static int copy_view;
 static int tree_hidden;
@@ -543,6 +544,7 @@ static int chat_color(const char *name)
     uint32_t hash = 0;
     for (const unsigned char *c = (const unsigned char *)name; *c; c++)
         hash = hash * 33 + (unsigned char)tolower(*c);
+    if (terminal_256_colors) return 28 + hash % 60;
     return palette[hash % (sizeof palette / sizeof *palette)];
 }
 
@@ -3201,6 +3203,22 @@ static int irc_to_ansi_color(int color)
     return color >= 0 && color < 16 ? map[color] : 9;
 }
 
+/* Chromatic colors 28–87 from the extended IRC palette, in xterm indices. */
+static void write_ansi_color(int color, int background)
+{
+    static const int extended[] = {
+         88, 130, 142,  64,  28,  35,  30,  25,  18,  91,  90, 125,
+        124, 166, 184, 106,  34,  41,  36,  31,  19, 129, 127, 161,
+        196, 208, 226, 154,  46,  48,  51,  45,  21,  93, 201, 198,
+        203, 215, 227, 191,  83,  86,  87,  81,  75, 171, 207, 205,
+        217, 223, 229, 193, 157, 122, 123, 117, 111, 183, 219, 212
+    };
+    if (terminal_256_colors && color >= 28 && color <= 87)
+        printf(";%d;5;%d", background ? 48 : 38, extended[color - 28]);
+    else
+        printf(";%d", (background ? 40 : 30) + irc_to_ansi_color(color));
+}
+
 static long long server_unread_messages(const Server *s)
 {
     if (s->autojoin) return 0;
@@ -3276,7 +3294,11 @@ static void draw_tree(void)
                 if (colored_nicks && terminal_color) {
                     int color = w->type == W_QUERY
                         ? nick_color(s, w->name, strlen(w->name)) : w->channel_color;
-                    if (color) printf("\033[%dm", 30 + irc_to_ansi_color(color));
+                    if (color) {
+                        fputs("\033[39", stdout);
+                        write_ansi_color(color, 0);
+                        putchar('m');
+                    }
                 }
                 int columns = treew - 6;
                 char suffix[32] = "";
@@ -3326,8 +3348,10 @@ static void draw_irc_text(int y, int x, const char *s, int maxvis)
         }
         if (style_dirty) {
             printf("\033[0%s%s%s", bold ? ";1" : "", ul ? ";4" : "", rev ? ";7" : "");
-            if (terminal_color) printf(";%d;%d", 30 + irc_to_ansi_color(fg),
-                                       40 + irc_to_ansi_color(bg));
+            if (terminal_color) {
+                write_ansi_color(fg, 0);
+                write_ansi_color(bg, 1);
+            }
             putchar('m');
             style_dirty = 0;
         }
@@ -3575,6 +3599,8 @@ static void terminal_start(void)
         fatal("cannot configure terminal");
     terminal_active = 1;
     terminal_color = term && strcmp(term, "dumb") != 0 && strncmp(term, "vt", 2) != 0;
+    terminal_256_colors = terminal_color &&
+        (strncmp(term, "xterm", 5) == 0 || strstr(term, "256color"));
     fputs("\033[?1049h\033[?1h\033=", stdout);
     check_resize();
     layout();
