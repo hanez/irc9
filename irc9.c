@@ -2531,7 +2531,7 @@ static void jump_to_chat(Window *from, const char *name)
 {
     if (!from) return;
     if (!name) {
-        appendf(from, "* usage: /jump <#channel|nick>");
+        appendf(from, "* usage: :jump <#channel|nick>");
         return;
     }
 
@@ -2561,10 +2561,7 @@ static void do_command(Window *window, char *line)
     snprintf(rest, sizeof rest, "%s", p);
     char *q = rest;
 
-    if (strcasecmp(cmd, "jump") == 0) {
-        char *name = next_word(&q);
-        jump_to_chat(window, next_word(&q) ? NULL : name);
-    } else if (strcasecmp(cmd, "join") == 0 || strcasecmp(cmd, "j") == 0) {
+    if (strcasecmp(cmd, "join") == 0 || strcasecmp(cmd, "j") == 0) {
         char *chan = next_word(&q);
         char chanbuf[CHANLEN];
         if (!chan || !window) return;
@@ -2745,7 +2742,7 @@ static void do_command(Window *window, char *line)
         appendf(t, "          /who /list /motd /time /version /admin /info");
         appendf(t, "          /links /lusers /stats /ping /ctcp /op /deop");
         appendf(t, "          /voice /devoice /ban /unban /raw /close /wc /clear");
-        appendf(t, "          /jump /reconnect /quit /help");
+        appendf(t, "          /reconnect /quit /help");
 #ifdef WITH_FUN
         appendf(t, "          /fun script [args]");
 #endif
