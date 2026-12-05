@@ -789,12 +789,18 @@ static void load_blacklist(Server *s, char *list)
     }
 }
 
-/* A comma starts another command only when followed by a slash. */
+static int is_fun_command(const char *line)
+{
+    return strncmp(line, ":fun", 4) == 0 &&
+           (line[4] == 0 || line[4] == ' ' || line[4] == '\t');
+}
+
+/* A comma starts another command before a slash command or :fun. */
 static const char *configured_command_end(const char *command, const char **next)
 {
     for (const char *comma = strchr(command, ','); comma; comma = strchr(comma + 1, ',')) {
         const char *following = comma + 1 + strspn(comma + 1, " \t");
-        if (*following == '/') {
+        if (*following == '/' || is_fun_command(following)) {
             *next = following;
             return comma;
         }
@@ -809,7 +815,7 @@ static int valid_configured_commands(const char *command, int allow_raw)
     while (command) {
         const char *next;
         const char *end = configured_command_end(command, &next);
-        if (*command == '/') {
+        if (*command == '/' || is_fun_command(command)) {
             if (end - command >= MAXINPUT ||
                 command + 1 + strspn(command + 1, " \t") >= end)
                 return 0;
@@ -1408,6 +1414,7 @@ static int handle_ctcp(Server *s, const char *nick, char *text,
 }
 
 static void do_command(Window *window, char *line);
+static void do_option_command(Window *w, char *command);
 
 /* Copy one command into a mutable buffer for do_command. */
 static void take_configured_command(const char **cursor, char line[MAXINPUT])
@@ -1431,7 +1438,9 @@ static void run_autocommand(Server *s)
         s->autocommand_at.tv_sec += 2;
     }
 
-    if (*line == '/')
+    if (is_fun_command(line))
+        do_option_command(serverwin(s), line + 1);
+    else if (*line == '/')
         do_command(serverwin(s), line);
     else
         sendf(s, "%s", line);
@@ -1465,7 +1474,10 @@ static void run_autojoin_command(AutojoinChannel **link, Window *w)
         free(channel->commands);
         free(channel);
     }
-    do_command(w, line);
+    if (is_fun_command(line))
+        do_option_command(w, line + 1);
+    else
+        do_command(w, line);
 }
 
 static void remove_pending_autojoin(AutojoinChannel **link)
@@ -2065,7 +2077,7 @@ static int is_option_command(const char *line)
 {
     static const char *const names[] = {
         "help", "version", "colored", "nocolored", "silent", "nosilent",
-        "history", "nohistory", "color", "nocolor", "scrollback", "noscrollback", "jump"
+        "history", "nohistory", "color", "nocolor", "scrollback", "noscrollback", "jump", "fun"
     };
     if (*line++ != ':') return 0;
     size_t len = strcspn(line, " \t");
@@ -2411,9 +2423,9 @@ static void fun_output(Window *window, const Value *value)
         if (message.type != VAL_STRING || !*message.s ||
             strpbrk(message.s, "\r\n") ||
             (target && strlen(message.s) + strlen(target->name) + 12 > MAXLINE)) {
-            appendf(window, "* /fun: invalid irc9_say message");
+            appendf(window, "* :fun: invalid irc9_say message");
         } else if (!target) {
-            appendf(window, "* /fun: no message target in this window");
+            appendf(window, "* :fun: no message target in this window");
         } else {
             send_message(target, message.s);
         }
@@ -2436,7 +2448,7 @@ static void run_fun(Window *window, char *args)
     char *name = next_word(&args);
     if (!name || strchr(name, '/') || strcmp(name, ".") == 0 ||
         strcmp(name, "..") == 0 || strcmp(name, ".fun") == 0) {
-        appendf(window, "* usage: /fun script [args]");
+        appendf(window, "* usage: :fun script [args]");
         return;
     }
     args += strspn(args, " \t");
@@ -2444,20 +2456,20 @@ static void run_fun(Window *window, char *args)
     char path[PATH_MAX];
     const char *home = getenv("HOME");
     if (!scripts_dir && (!home || !*home)) {
-        appendf(window, "* /fun: cannot locate ~/.irc9/scripts");
+        appendf(window, "* :fun: cannot locate ~/.irc9/scripts");
         return;
     }
     size_t len = strlen(name);
     const char *ext = len >= 4 && strcmp(name + len - 4, ".fun") == 0 ? "" : ".fun";
     if (snprintf(path, sizeof path, "%s%s/%s%s", scripts_dir ? scripts_dir : home,
                  scripts_dir ? "" : "/.irc9/scripts", name, ext) >= (int)sizeof path) {
-        appendf(window, "* /fun: script path is too long");
+        appendf(window, "* :fun: script path is too long");
         return;
     }
 
     struct stat st;
     if (stat(path, &st) < 0 || !S_ISREG(st.st_mode)) {
-        appendf(window, "* /fun: cannot open script %s", path);
+        appendf(window, "* :fun: cannot open script %s", path);
         return;
     }
 
@@ -2466,9 +2478,9 @@ static void run_fun(Window *window, char *args)
         char error[MAXLINE];
         int line;
         if (parser_last_error(error, sizeof error, &line, NULL))
-            appendf(window, "* /fun: %s:%d: %s", name, line, error);
+            appendf(window, "* :fun: %s:%d: %s", name, line, error);
         else
-            appendf(window, "* /fun: cannot compile %s", path);
+            appendf(window, "* :fun: cannot compile %s", path);
         return;
     }
 
@@ -2504,12 +2516,12 @@ static void run_fun(Window *window, char *args)
     if (published == sizeof context / sizeof *context) {
         vm_run(vm, script);
         if (vm->exit_code)
-            appendf(window, "* /fun: %s exited with status %d", name, vm->exit_code);
+            appendf(window, "* :fun: %s exited with status %d", name, vm->exit_code);
         else
             for (int i = 0; i < vm->output_count; i++)
                 fun_output(window, &vm->output[i]);
     } else {
-        appendf(window, "* /fun: cannot set script context: %s", strerror(errno));
+        appendf(window, "* :fun: cannot set script context: %s", strerror(errno));
     }
 
     while (published) {
@@ -2517,7 +2529,7 @@ static void run_fun(Window *window, char *args)
         const char *key = context[published].key;
         char *saved = context[published].saved;
         if (saved ? setenv(key, saved, 1) < 0 : unsetenv(key) < 0)
-            appendf(window, "* /fun: cannot restore %s: %s", key, strerror(errno));
+            appendf(window, "* :fun: cannot restore %s: %s", key, strerror(errno));
         free(saved);
     }
 
@@ -2731,10 +2743,6 @@ static void do_command(Window *window, char *line)
         for (Server *s = servers; s; s = s->next)
             sendf(s, "QUIT :%s", *q ? q : "irc9");
         quit_flag = 1;
-#ifdef WITH_FUN
-    } else if (strcasecmp(cmd, "fun") == 0) {
-        run_fun(window, q);
-#endif
     } else if (strcasecmp(cmd, "help") == 0) {
         Window *t = window ? window : server_window_owner()->windows;
         appendf(t, "commands: /join /part /leave /nick /msg /me /whois /n /names");
@@ -2743,9 +2751,6 @@ static void do_command(Window *window, char *line)
         appendf(t, "          /links /lusers /stats /ping /ctcp /op /deop");
         appendf(t, "          /voice /devoice /ban /unban /raw /close /wc /clear");
         appendf(t, "          /reconnect /quit /help");
-#ifdef WITH_FUN
-        appendf(t, "          /fun script [args]");
-#endif
         appendf(t, "keys: ctrl-n / ctrl-p switch windows, pgup/pgdn scroll, ctrl-l clear screen");
         appendf(t, "      ctrl-up / ctrl-down scroll the channel tree");
         appendf(t, "      ctrl-s save scrollback, ctrl-t toggle copy view");
@@ -2790,8 +2795,16 @@ static void resize_scrollback(int limit)
 static void do_option_command(Window *w, char *command)
 {
     char *name = next_word(&command);
-    char *value = next_word(&command);
     if (!w || !name) return;
+    if (strcmp(name, "fun") == 0) {
+#ifdef WITH_FUN
+        run_fun(w, command);
+#else
+        appendf(w, "* :fun requires a build with Fun support");
+#endif
+        return;
+    }
+    char *value = next_word(&command);
     if (next_word(&command) ||
         (value && strcmp(name, "color") != 0 && strcmp(name, "scrollback") != 0 &&
          strcmp(name, "jump") != 0)) {
@@ -2805,6 +2818,9 @@ static void do_option_command(Window *w, char *command)
             appendf(w, ":colored / :nocolored, :silent / :nosilent");
             appendf(w, ":color RRGGBB / :nocolor, :history / :nohistory");
             appendf(w, ":scrollback LINES / :noscrollback, :jump TARGET, :version, :help");
+#ifdef WITH_FUN
+            appendf(w, ":fun script [args]");
+#endif
             appendf(w, "Use /help for IRC commands.");
         }
     } else if (strcmp(name, "jump") == 0) {

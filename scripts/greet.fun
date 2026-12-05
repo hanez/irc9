@@ -1,4 +1,4 @@
-// Run /fun greet Ada in a channel or query.
+// Run :fun greet Ada in a channel or query.
 name = env("FUN_ARGS")
 if name == ""
   name = "everyone"

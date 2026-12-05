@@ -111,7 +111,7 @@ SASL user is your account name (for many people this is the same as the nick).
 Place an optional `autocommand` below the corresponding `server` line,
 immediately after its `sasl` line when present. For example,
 `autocommand /query user1,/query user2` opens two query windows, two seconds apart.
-A comma followed by a slash, with optional spaces or tabs between them, starts
+A comma followed by a slash command or `:fun`, with optional spaces or tabs between them, starts
 the next command. The first command can also use raw IRC syntax, as in
 `autocommand PRIVMSG NickServ :STATUS mynick`. Use `/raw` for later raw commands.
 The sequence runs once per successful registration, including reconnects, after
@@ -124,7 +124,7 @@ Add comma-separated slash commands after the channel name, for example
 `channel #channel /msg ChanServ OP #channel nickname,/mode #channel`.
 The first command runs when the server confirms the join. irc9 waits two seconds
 between commands on the same line and runs them in the joined channel's context.
-A comma followed by a slash, with optional spaces or tabs between them, starts the next command.
+A comma followed by a slash command or `:fun`, with optional spaces or tabs between them, starts the next command.
 Blank lines and whole-line comments starting with `#` are ignored.
 
 TLS certificates are verified against a system CA bundle when one is found.
@@ -173,7 +173,7 @@ a nonstandard location. A plain `make` builds without Fun.
 
 Put your scripts in `~/.irc9/scripts/` or start irc9 with `--scripts /path/to/scripts`
 to use another directory. For example, start with `./irc9 --scripts ./scripts`
-from this repository and type `/fun greet Ada` in a channel or query to run
+from this repository and type `:fun greet Ada` in a channel or query to run
 [`scripts/greet.fun`](scripts/greet.fun). The `.fun` extension is optional.
 
 Scripts run synchronously in a fresh VM with the same permissions as irc9.
