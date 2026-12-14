@@ -207,7 +207,9 @@ message windows). Channels appear before private message windows, with
 uppercase names sorting before lowercase names in each group. An unread window
 shows `(n)` next to its name. Each server shows its total unread count after
 its name, including when folded. The server count appears after startup channel
-joins finish. Unread counts include chat messages, actions, and chat notices.
+joins finish. A spinner follows the server name and any unread count while
+irc9 runs startup commands, opens queries, or waits for channel joins.
+Unread counts include chat messages, actions, and chat notices.
 `*` marks an unfolded, connected server. `+` marks a folded server. The selected server or window is shown bold and underlined. Highlights use the
 terminal's default background so transparency is preserved where supported.
 Channel topics wrap to the chat pane width and stay at the top while you scroll.

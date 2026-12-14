@@ -134,6 +134,7 @@ typedef struct Server {
     int connected;
     int monitor;
     int connecting;
+    char startup_spinner;
     unsigned long connect_gen;
     time_t retry_at;
     char inbuf[INBUF];
@@ -3370,11 +3371,17 @@ static void draw_tree(void)
                     addch(s->tree_folded ? '+' : marker);
                     long long unread = server_unread_messages(s);
                     int columns = treew - 3;
+                    int spin = s->startup_spinner && columns >= 3;
+                    if (spin) columns -= 2;
                     char count[32] = "";
                     int count_width = unread ? snprintf(count, sizeof count, "(%lld)", unread) : 0;
                     if (count_width > columns) count_width = 0;
                     terminal_text(s->name ? s->name : s->host, columns - count_width);
                     if (count_width) addstr(count);
+                    if (spin) {
+                        addch(' ');
+                        addch(s->startup_spinner);
+                    }
                     attrset(A_NORMAL);
                 }
                 continue;
@@ -3624,8 +3631,30 @@ static void draw_input(void)
     input_column = x;
 }
 
+static void update_startup_spinners(void)
+{
+    static const char frames[] = "|/-\\";
+    char frame = 0;
+    for (Server *s = servers; s; s = s->next) {
+        int pending = s->connected
+            ? s->next_autocommand || s->autojoin || s->pending_autojoin
+            : (s->connecting || s->fd >= 0) && (s->autocommand || s->autojoin);
+        if (pending && !frame) {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            frame = frames[(now.tv_nsec / 125000000) % 4];
+        }
+        char next = pending ? frame : 0;
+        if (s->startup_spinner != next) {
+            s->startup_spinner = next;
+            if (!tree_hidden && !copy_view) dirty |= DRAW_TREE;
+        }
+    }
+}
+
 static void redraw(void)
 {
+    update_startup_spinners();
     if (!dirty && !input_dirty) return;
 
     int full = dirty & DRAW_LAYOUT;
