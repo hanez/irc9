@@ -229,6 +229,13 @@ static int tls_verify;
 static char g_nick[NICKLEN] = "irc9";
 static char g_user[NICKLEN] = "irc9";
 static char g_real[128] = "irc9 user";
+typedef struct CommandAlias {
+    char *name;
+    char *command;
+    struct CommandAlias *next;
+} CommandAlias;
+
+static CommandAlias *command_aliases;
 static int strip_formatting = 1;
 static int silent;
 
@@ -829,6 +836,17 @@ static int valid_configured_commands(const char *command, int allow_raw)
     return 1;
 }
 
+static CommandAlias *find_command_alias(const char *line, size_t len)
+{
+    for (CommandAlias *alias = command_aliases; alias; alias = alias->next) {
+        if (strlen(alias->name) == len &&
+            (line[0] == '/' ? strncasecmp(alias->name, line, len) == 0
+                            : strncmp(alias->name, line, len) == 0))
+            return alias;
+    }
+    return NULL;
+}
+
 static void load_config(const char *path)
 {
     FILE *f = fopen(path, "r");
@@ -892,6 +910,26 @@ static void load_config(const char *path)
             continue;
         }
         a1 = strtok_r(NULL, " \t", &save);
+        if (strcasecmp(key, "alias") == 0) {
+            const char *command = save ? save + strspn(save, " \t") : "";
+            if (!a1 || !strchr(":/", a1[0]) || !a1[1] ||
+                (*command != ':' && *command != '/') ||
+                strcspn(command, " \t") < 2 || strlen(command) >= MAXINPUT ||
+                strchr(command, '\r')) {
+                fprintf(stderr, "irc9: alias requires a prefixed name and command\n");
+                continue;
+            }
+            CommandAlias *alias = find_command_alias(a1, strlen(a1));
+            if (alias) {
+                free(alias->command);
+            } else {
+                alias = xmalloc(sizeof *alias);
+                *alias = (CommandAlias){ .name = dupstr(a1), .next = command_aliases };
+                command_aliases = alias;
+            }
+            alias->command = dupstr(command);
+            continue;
+        }
         if (strcasecmp(key, "channel") == 0) {
             if (channel_tail && a1 && strlen(a1) < CHANLEN) {
                 AutojoinChannel *channel = xmalloc(sizeof *channel);
@@ -2858,12 +2896,28 @@ static void submit_input(void)
     snprintf(line, sizeof line, "%s", input);
     hist_cur = -1;
 
-    if (*line == '/') {
+    size_t name_len = strcspn(line, " \t");
+    CommandAlias *alias = (*line == '/' || *line == ':')
+        ? find_command_alias(line, name_len) : NULL;
+    if (alias || *line == '/' || is_option_command(line)) {
         if (history_enabled) history_record(line);
-        do_command(curwin, line);
-    } else if (is_option_command(line)) {
-        if (history_enabled) history_record(line);
-        do_option_command(curwin, line + 1);
+        char expanded[MAXINPUT];
+        char *command = line;
+        if (alias) {
+            int len = snprintf(expanded, sizeof expanded, "%s%s",
+                               alias->command, line + name_len);
+            command = expanded;
+            if (len < 0 || (size_t)len >= sizeof expanded) {
+                command = NULL;
+                if (curwin) appendf(curwin, "* alias expansion is too long");
+            }
+        }
+        if (command) {
+            if (*command == '/')
+                do_command(curwin, command);
+            else
+                do_option_command(curwin, command + 1);
+        }
     } else if (*line) {
         Window *t = input_target(curwin);
         if (!t) {
@@ -4022,6 +4076,13 @@ int main(int argc, char **argv)
 #ifdef USE_OPENSSL
     if (tls_ctx && !pending) SSL_CTX_free(tls_ctx);
 #endif
+    while (command_aliases) {
+        CommandAlias *alias = command_aliases;
+        command_aliases = alias->next;
+        free(alias->name);
+        free(alias->command);
+        free(alias);
+    }
     close(connect_pipe[0]);
     close(connect_pipe[1]);
     return 0;

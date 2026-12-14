@@ -104,6 +104,15 @@ for subsequent IRC protocol lines.
 Join this channel on the preceding server after registration.
 Optional commands run in the channel window after the server confirms the join.
 .TP
+.BI alias " name command [args]"
+Define a global shortcut for commands typed at the input prompt.
+Both the name and the command must start with
+.B /
+or
+.B : .
+Arguments typed after the alias are appended to the configured command.
+Aliases expand once, and the last definition of a name wins.
+.TP
 .BR strip_formatting " " on | off
 Strip IRC formatting from messages and topics. The default is
 .BR on .

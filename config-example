@@ -6,6 +6,11 @@ user irc9user
 real Happy irc9 User
 # strip_formatting off  # default on; off renders IRC bold/color/etc.
 
+alias :f :fun
+alias /f :fun
+alias /w /whois
+alias :w /whois
+
 # Libera and OFTC use TLS on 6697. Use port 6667 without the ssl keyword for
 # plain TCP. The optional sasl line applies to the server above it; the SASL
 # user is your account name. An optional autocommand runs after registration on

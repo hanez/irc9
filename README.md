@@ -108,6 +108,12 @@ TLS; use port `6697` for Libera and OFTC. A `sasl <user> <pass>` line applies to
 the most recent `server` line and enables SASL PLAIN for that server only. The
 SASL user is your account name (for many people this is the same as the nick).
 
+Use `alias NAME COMMAND [ARGS]` to define a global shortcut for commands typed
+at the input prompt. Either prefix can map to either command type. For example,
+`alias :w /whois` makes `:w alice` run `/whois alice`, and `alias /f :fun`
+runs `:fun` with any arguments you type. Aliases expand once, and the last
+definition of a name wins.
+
 Place an optional `autocommand` below the corresponding `server` line,
 immediately after its `sasl` line when present. For example,
 `autocommand /query user1,/query user2` opens two query windows, two seconds apart.
