@@ -18,6 +18,7 @@
 #define _XOPEN_SOURCE 700
 #endif
 
+#include <curses.h>
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -205,6 +206,7 @@ static int cols = 80, lines = 24;
 static int tree_offset;
 static int hide_read_windows;
 static int treew = TREEW, mainh = 1, chat_top = 1;
+static SCREEN *screen;
 static struct termios saved_terminal;
 static int terminal_active;
 static int terminal_color;
@@ -215,9 +217,8 @@ static int tree_hidden;
 static long accent_color = -1;
 
 enum {
-    KEY_UP = 256, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
+    KEY_DELETE = KEY_MAX + 1,
     KEY_WORD_LEFT, KEY_WORD_RIGHT, KEY_TREE_UP, KEY_TREE_DOWN,
-    KEY_HOME, KEY_END, KEY_PPAGE, KEY_NPAGE, KEY_DELETE
 };
 
 #ifdef USE_OPENSSL
@@ -254,8 +255,8 @@ static int comp_count, comp_start, comp_end;
 static void terminal_finish(void)
 {
     if (!terminal_active) return;
-    fputs("\033[0m\033[?25h\033[?1l\033>\033[?1049l", stdout);
-    fflush(stdout);
+    endwin();
+    delscreen(screen);
     tcsetattr(STDIN_FILENO, TCSANOW, &saved_terminal);
     terminal_active = 0;
 }
@@ -2833,9 +2834,11 @@ static void do_option_command(Window *w, char *command)
         history_enabled = name[0] != 'n';
         if (history_enabled) history_load();
     } else if (strcmp(name, "color") == 0) {
+        dirty |= DRAW_LAYOUT;
         if (valid_accent_color(value)) accent_color = strtol(value, NULL, 16);
         else appendf(w, "* :color requires a six-digit hexadecimal color (RRGGBB)");
     } else if (strcmp(name, "nocolor") == 0) {
+        dirty |= DRAW_LAYOUT;
         accent_color = -1;
     } else if (strcmp(name, "scrollback") == 0) {
         int limit = parse_scrollback_limit(value);
@@ -3066,19 +3069,19 @@ static void layout(void)
 
 static void terminal_move(int row, int col)
 {
-    printf("\033[%d;%dH", row + 1, col + 1);
+    move(row, col);
 }
 
 static void erase_columns(int row, int col, int width)
 {
     if (width <= 0) return;
     terminal_move(row, col);
-    printf("\033[%dX", width);
+    hline(' ', width);
 }
 
 static void terminal_repeat(int c, int count)
 {
-    for (int i = 0; i < count; i++) putchar(c);
+    hline(c, count);
 }
 
 /* Consume complete printable characters without forwarding terminal controls. */
@@ -3105,8 +3108,8 @@ static void terminal_text(const char *s, int columns)
         int width;
         size_t len = terminal_character(s, remaining, &width);
         if (width > columns) break;
-        if (len) fwrite(s, 1, len, stdout);
-        else { putchar('?'); len = 1; }
+        if (len) addnstr(s, len);
+        else { addch('?'); len = 1; }
         columns -= width;
         remaining -= len;
         s += len;
@@ -3228,26 +3231,73 @@ static void push_wrapped(char **rows, int *nr, int maxrows, const char *s, int w
     free(copy);
 }
 
-static void terminal_accent(void)
+/* Direct-color terminfo entries interpret indices above 7 as RGB. */
+#ifdef NCURSES_EXT_COLORS
+static int direct_color(int index)
 {
-    if (!terminal_color) return;
-    if (accent_color < 0) {
-        fputs("\033[36m", stdout);
-    } else {
-        printf("\033[38;2;%ld;%ld;%ldm", (accent_color >> 16) & 255,
-               (accent_color >> 8) & 255, accent_color & 255);
+    static const int bright[] = {
+        0x808080, 0xff0000, 0x00ff00, 0xffff00,
+        0x0000ff, 0xff00ff, 0x00ffff, 0xffffff
+    };
+    static const int cube[] = {0, 95, 135, 175, 215, 255};
+    if (index < 8) return index;
+    if (index < 16) return bright[index - 8];
+    int n = index - 16;
+    return (cube[n / 36] << 16) | (cube[n / 6 % 6] << 8) | cube[n % 6];
+}
+#endif
+
+/* Pair 1 belongs to the user-configurable border. */
+static void update_accent(void)
+{
+    static long previous = -2;
+    if (!terminal_color || previous == accent_color) return;
+    previous = accent_color;
+#ifdef NCURSES_EXT_COLORS
+    if (COLORS >= 0x1000000 && accent_color >= 0) {
+        /* Index zero is black. Indices 1–7 select ANSI colors, so keep
+         * near-black blues in the RGB range by adding one green level. */
+        int rgb = accent_color;
+        if (rgb > 0 && rgb < 8) rgb |= 0x100;
+        init_extended_pair(1, rgb, -1);
+        return;
     }
+#endif
+    int color = COLOR_CYAN;
+    if (accent_color >= 0 && COLORS >= 256) {
+        int r = accent_color >> 16, g = (accent_color >> 8) & 255, b = accent_color & 255;
+        color = 16 + 36 * ((r + 25) / 51) + 6 * ((g + 25) / 51) + (b + 25) / 51;
+    }
+    init_pair(1, color, -1);
 }
 
-static int irc_to_ansi_color(int color)
+/* Never recycle a pair while its cells may still be on screen. */
+static short terminal_pair(int fg, int bg)
 {
-    /* An offset of 60 selects the bright ANSI foreground or background. */
-    static const int map[] = {7, 0, 4, 2, 61, 1, 5, 3, 63, 62, 6, 66, 64, 65, 0, 7};
-    return color >= 0 && color < 16 ? map[color] : 9;
+    static short pairs[257][257];
+    static int next = 2;
+    if (!terminal_color || (fg < 0 && bg < 0)) return 0;
+    short *pair = &pairs[fg + 1][bg + 1];
+    if (*pair || next >= COLOR_PAIRS || next > SHRT_MAX) return *pair;
+#ifdef NCURSES_EXT_COLORS
+    if (COLORS >= 0x1000000) {
+        fg = direct_color(fg);
+        bg = direct_color(bg);
+    }
+    if (init_extended_pair(next, fg, bg) == OK) *pair = next++;
+#else
+    if (init_pair(next, fg, bg) == OK) *pair = next++;
+#endif
+    return *pair;
+}
+
+static void terminal_accent(void)
+{
+    if (terminal_color) color_set(1, NULL);
 }
 
 /* Chromatic colors 28–87 from the extended IRC palette, in xterm indices. */
-static void write_ansi_color(int color, int background)
+static int irc_color(int color)
 {
     static const int extended[] = {
          88, 130, 142,  64,  28,  35,  30,  25,  18,  91,  90, 125,
@@ -3257,9 +3307,10 @@ static void write_ansi_color(int color, int background)
         217, 223, 229, 193, 157, 122, 123, 117, 111, 183, 219, 212
     };
     if (terminal_256_colors && color >= 28 && color <= 87)
-        printf(";%d;5;%d", background ? 48 : 38, extended[color - 28]);
-    else
-        printf(";%d", (background ? 40 : 30) + irc_to_ansi_color(color));
+        return extended[color - 28];
+    static const int map[] = {7, 0, 4, 2, 9, 1, 5, 3, 11, 10, 6, 14, 12, 13, 0, 7};
+    if (color < 0 || color >= 16) return -1;
+    return COLORS >= 16 ? map[color] : map[color] % 8;
 }
 
 static long long server_unread_messages(const Server *s)
@@ -3279,13 +3330,13 @@ static void draw_horizontal_border(int row, int left, int width,
     terminal_move(row, left);
     terminal_accent();
     if (width > 1) {
-        fputs(opening, stdout);
-        for (int i = 0; i < width - 2; i++) fputs("─", stdout);
-        fputs(closing, stdout);
+        addstr(opening);
+        for (int i = 0; i < width - 2; i++) addstr("─");
+        addstr(closing);
     } else if (width == 1) {
-        fputs("─", stdout);
+        addstr("─");
     }
-    fputs("\033[0m", stdout);
+    attrset(A_NORMAL);
 }
 
 static void draw_tree(void)
@@ -3298,11 +3349,11 @@ static void draw_tree(void)
     terminal_accent();
     for (int row = 2; row < bottom; row++) {
         terminal_move(row, 0);
-        fputs("│", stdout);
+        addstr("│");
         terminal_move(row, treew - 1);
-        fputs("│", stdout);
+        addstr("│");
     }
-    fputs("\033[0m", stdout);
+    attrset(A_NORMAL);
     draw_horizontal_border(bottom, 0, treew, "└", "┘");
     position_tree(0, 0);
     int index = 0;
@@ -3314,34 +3365,30 @@ static void draw_tree(void)
             if (w == s->windows) {
                 if (treew > 3) {
                     terminal_move(y, 1);
-                    fputs(w == curwin ? (terminal_color ? "\033[1;4m" : "\033[7m") : "\033[1m", stdout);
+                    attrset(w == curwin ? (terminal_color ? A_BOLD | A_UNDERLINE : A_REVERSE) : A_BOLD);
                     char marker = s->connected ? '*' : ' ';
-                    putchar(s->tree_folded ? '+' : marker);
+                    addch(s->tree_folded ? '+' : marker);
                     long long unread = server_unread_messages(s);
                     int columns = treew - 3;
                     char count[32] = "";
                     int count_width = unread ? snprintf(count, sizeof count, "(%lld)", unread) : 0;
                     if (count_width > columns) count_width = 0;
                     terminal_text(s->name ? s->name : s->host, columns - count_width);
-                    if (count_width) fputs(count, stdout);
-                    fputs("\033[0m", stdout);
+                    if (count_width) addstr(count);
+                    attrset(A_NORMAL);
                 }
                 continue;
             }
             if (treew > 5) {
                 terminal_move(y, 2);
                 terminal_accent();
-                fputs(next_visible_window(w) ? "|-" : "\\-", stdout);
-                fputs("\033[0m", stdout);
-                if (w == curwin) fputs(terminal_color ? "\033[1;4m" : "\033[7m", stdout);
+                addstr(next_visible_window(w) ? "|-" : "\\-");
+                attrset(A_NORMAL);
+                if (w == curwin) attrset(terminal_color ? A_BOLD | A_UNDERLINE : A_REVERSE);
                 if (colored_nicks && terminal_color) {
                     int color = w->type == W_QUERY
                         ? nick_color(s, w->name, strlen(w->name)) : w->channel_color;
-                    if (color) {
-                        fputs("\033[39", stdout);
-                        write_ansi_color(color, 0);
-                        putchar('m');
-                    }
+                    if (color) color_set(terminal_pair(irc_color(color), -1), NULL);
                 }
                 int columns = treew - 6;
                 char suffix[32] = "";
@@ -3350,8 +3397,8 @@ static void draw_tree(void)
                 int suffix_width = (int)strlen(suffix);
                 if (suffix_width > columns) suffix_width = w->sticky && columns > 0 ? 1 : 0;
                 terminal_text(w->name, columns - suffix_width);
-                if (suffix_width) fwrite(suffix, 1, (size_t)suffix_width, stdout);
-                fputs("\033[0m", stdout);
+                if (suffix_width) addnstr(suffix, (size_t)suffix_width);
+                attrset(A_NORMAL);
             }
         }
     }
@@ -3390,34 +3437,30 @@ static void draw_irc_text(int y, int x, const char *s, int maxvis)
             continue;
         }
         if (style_dirty) {
-            printf("\033[0%s%s%s", bold ? ";1" : "", ul ? ";4" : "", rev ? ";7" : "");
-            if (terminal_color) {
-                write_ansi_color(fg, 0);
-                write_ansi_color(bg, 1);
-            }
-            putchar('m');
+            attr_set((bold ? A_BOLD : 0) | (ul ? A_UNDERLINE : 0) |
+                     (rev ? A_REVERSE : 0), terminal_pair(irc_color(fg), irc_color(bg)), NULL);
             style_dirty = 0;
         }
         int width;
         size_t len = terminal_character(s + i, length - i, &width);
         if (width > maxvis - vis) {
-            if (vis == 0 && maxvis == 1) putchar('?');
+            if (vis == 0 && maxvis == 1) addch('?');
             break;
         }
         if (len) {
-            fwrite(s + i, 1, len, stdout);
+            addnstr(s + i, len);
             i += len - 1;
         } else {
-            putchar('?');
+            addch('?');
         }
         vis += width;
     }
-    fputs("\033[0m", stdout);
+    attrset(A_NORMAL);
 }
 
 static void draw_title(void)
 {
-    fputs(terminal_color ? "\033[1m" : "\033[7m", stdout);
+    attrset(terminal_color ? A_BOLD : A_REVERSE);
     terminal_move(0, 0);
     terminal_repeat(' ', cols);
     if (curwin) {
@@ -3435,7 +3478,7 @@ static void draw_title(void)
                      curwin->scroll > 0 ? "  [scroll]" : "");
         terminal_text(head, cols - margin);
     }
-    fputs("\033[0m", stdout);
+    attrset(A_NORMAL);
 }
 
 static void draw_pane_divider(int row, const char *opening, const char *closing)
@@ -3450,11 +3493,11 @@ static void draw_pane_sides(void)
     terminal_accent();
     for (int row = chat_top; row < chat_top + mainh; row++) {
         terminal_move(row, treew);
-        fputs("│", stdout);
+        addstr("│");
         terminal_move(row, cols - 1);
-        fputs("│", stdout);
+        addstr("│");
     }
-    fputs("\033[0m", stdout);
+    attrset(A_NORMAL);
 }
 
 /* Include the topic divider when calculating the chat pane height. */
@@ -3523,7 +3566,7 @@ static void draw_status(void)
 {
     status_minute = time(NULL) / 60;
     if (lines < 4) return;
-    fputs(terminal_color ? "\033[1m" : "\033[7m", stdout);
+    attrset(terminal_color ? A_BOLD : A_REVERSE);
     terminal_move(lines - 2, 0);
     terminal_repeat(' ', cols);
     if (saving && cols > 2) {
@@ -3551,14 +3594,14 @@ static void draw_status(void)
             }
         }
     }
-    fputs("\033[0m", stdout);
+    attrset(A_NORMAL);
 }
 
 static void draw_input(void)
 {
     if (lines < 4) return;
     terminal_move(lines - 1, 0);
-    if (cols > 1) fputs("> ", stdout);
+    if (cols > 1) addstr("> ");
     const char *text = saving ? save_path : input;
     int pos = saving ? save_pos : input_pos;
     int start = 0;
@@ -3576,7 +3619,7 @@ static void draw_input(void)
         x -= width;
     }
     terminal_text(text + start, cols - 3);
-    fputs("\033[K", stdout);
+    clrtoeol();
     if (x >= cols) x = cols - 1;
     input_column = x;
 }
@@ -3587,7 +3630,8 @@ static void redraw(void)
 
     int full = dirty & DRAW_LAYOUT;
     if (full) {
-        fputs("\033[?25l\033[0m\033[2J", stdout);
+        update_accent();
+        erase();
         dirty |= DRAW_CONTENT;
         input_dirty = 1;
     }
@@ -3604,8 +3648,7 @@ static void redraw(void)
     if (dirty & DRAW_STATUS) draw_status();
     if (input_dirty) draw_input();
     if (lines >= 4) terminal_move(lines - 1, input_column);
-    if (full) fputs("\033[?25h", stdout);
-    fflush(stdout);
+    refresh();
     dirty = 0;
     input_dirty = 0;
 }
@@ -3616,6 +3659,7 @@ static void check_resize(void)
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 &&
         size.ws_row && size.ws_col &&
         (lines != size.ws_row || cols != size.ws_col)) {
+        if (resizeterm(size.ws_row, size.ws_col) == ERR) return;
         lines = size.ws_row;
         cols = size.ws_col;
         layout();
@@ -3629,6 +3673,23 @@ static void terminal_start(void)
     if (!isatty(STDOUT_FILENO) || tcgetattr(STDIN_FILENO, &saved_terminal) < 0)
         fatal("a terminal is required");
 
+#ifdef NCURSES_EXT_COLORS
+    /* Use the original 38;2;R;G;B syntax. Some terminals misinterpret
+     * the colon-separated RGB sequences emitted by xterm-direct. */
+    if (term && (strncmp(term, "xterm", 5) == 0 || strstr(term, "256color") ||
+                 strstr(term, "-direct"))) {
+        screen = newterm("alacritty-direct", stdout, stdin);
+        if (!screen) screen = newterm("xterm-direct", stdout, stdin);
+    }
+#endif
+    if (!screen) screen = newterm(term, stdout, stdin);
+    if (!screen) fatal("cannot initialize ncurses");
+    terminal_active = 1;
+    keypad(stdscr, TRUE);
+    noecho();
+    getmaxyx(stdscr, lines, cols);
+
+    /* Keep the nonblocking byte decoder and existing control bindings. */
     struct termios mode = saved_terminal;
     mode.c_lflag &= ~(ICANON | ECHO | IEXTEN);
     mode.c_iflag &= ~(ICRNL | INLCR | IGNCR | ISTRIP | IXON | IXOFF);
@@ -3640,11 +3701,10 @@ static void terminal_start(void)
     mode.c_cc[VTIME] = 0;
     if (tcsetattr(STDIN_FILENO, TCSANOW, &mode) < 0)
         fatal("cannot configure terminal");
-    terminal_active = 1;
-    terminal_color = term && strcmp(term, "dumb") != 0 && strncmp(term, "vt", 2) != 0;
-    terminal_256_colors = terminal_color &&
+    terminal_color = term && strncmp(term, "vt", 2) != 0 &&
+        has_colors() && start_color() == OK && use_default_colors() == OK;
+    terminal_256_colors = terminal_color && COLORS >= 256 &&
         (strncmp(term, "xterm", 5) == 0 || strstr(term, "256color"));
-    fputs("\033[?1049h\033[?1h\033=", stdout);
     check_resize();
     layout();
 }
