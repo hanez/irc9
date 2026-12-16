@@ -203,6 +203,10 @@ static int input_column;
 static int input_dirty;
 static time_t status_minute;
 static int scrollback_limit = MAXSCROLL;
+static int log_limit;
+static int cache_lock = -1;
+static char cache_dir[PATH_MAX];
+static ScrollLine *cache_lines;
 static int cols = 80, lines = 24;
 static int tree_offset;
 static int hide_read_windows;
@@ -347,6 +351,138 @@ static Window *reply_window(Server *s)
 /* ------------------------------------------------------------------ */
 /* windows and scrollback                                              */
 
+static void appendf(Window *w, const char *fmt, ...);
+
+static int conversation_path(const Window *w, char *path, size_t size)
+{
+    char key[HOSTLEN + CHANLEN + 32], name[CHANLEN];
+    snprintf(key, sizeof key, "%s/%d/%d/%s", w->srv->host, w->srv->port, w->type, w->name);
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (const unsigned char *c = (const unsigned char *)key; *c; c++) {
+        unsigned char lower = *c >= 'A' && *c <= 'Z' ? *c + ('a' - 'A') : *c;
+        hash = (hash ^ lower) * UINT64_C(1099511628211);
+    }
+    size_t name_length = strlen(w->name);
+    for (size_t i = 0; i < name_length; i++) {
+        unsigned char c = (unsigned char)w->name[i];
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        name[i] = strchr("abcdefghijklmnopqrstuvwxyz0123456789#&-_.", c) ? c : '_';
+    }
+    name[name_length] = 0;
+    return snprintf(path, size, "%s/%s-%016llx", cache_dir, name,
+                    (unsigned long long)hash) < (int)size ? 0 : -1;
+}
+
+static int write_conversation(const char *path, size_t first, size_t count)
+{
+    char temp[PATH_MAX];
+    if (snprintf(temp, sizeof temp, "%s/.tmp-XXXXXX", cache_dir) >= (int)sizeof temp)
+        return -1;
+    int fd = mkstemp(temp);
+    if (fd < 0) return -1;
+    FILE *file = fdopen(fd, "w");
+    int ok = file != NULL;
+    if (file) {
+        /* Store the copy-view offset and escaped text on one line. */
+        for (size_t i = 0; i < count && ok; i++) {
+            const ScrollLine *line = &cache_lines[(first + i) % log_limit];
+            fprintf(file, "%zu\t", line->body_offset);
+            for (const char *c = line->text; *c; c++) {
+                if (*c == '\n') fputs("\\n", file);
+                else if (*c == '\\') fputs("\\\\", file);
+                else fputc((unsigned char)*c, file);
+            }
+            ok = fputc('\n', file) != EOF && !ferror(file);
+        }
+        if (fclose(file) != 0) ok = 0;
+    } else {
+        close(fd);
+    }
+    if (ok && rename(temp, path) == 0) return 0;
+    unlink(temp);
+    return -1;
+}
+
+static void conversation_cache(Window *w, const ScrollLine *added)
+{
+    if (cache_lock < 0 || w->type == W_SERVER) return;
+
+    char path[PATH_MAX];
+    /* Lock across both reading and replacing the file to keep concurrent writes. */
+    struct flock lock = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+    if (conversation_path(w, path, sizeof path) < 0 ||
+        fcntl(cache_lock, F_SETLKW, &lock) < 0) return;
+
+    size_t first = 0, count = 0, limit = (size_t)log_limit;
+    int trim = 0, failed = 0;
+    FILE *file = fopen(path, "r");
+    if (file) {
+        char *record = NULL;
+        size_t capacity = 0;
+        ssize_t length;
+        while ((length = getline(&record, &capacity, file)) > 0) {
+            if (record[length - 1] != '\n' || memchr(record, 0, (size_t)length)) continue;
+            record[length - 1] = 0;
+            char *end;
+            unsigned long offset = strtoul(record, &end, 10);
+            if (!isdigit((unsigned char)record[0]) || *end != '\t') continue;
+
+            char *text = end + 1, *out = text;
+            for (const char *c = text; *c; c++) {
+                if (*c == '\\' && c[1] == 'n') {
+                    *out++ = '\n';
+                    c++;
+                } else {
+                    if (*c == '\\' && c[1] == '\\') c++;
+                    *out++ = *c;
+                }
+            }
+            *out = 0;
+            if (offset > (size_t)(out - text)) continue;
+            if (count == limit) {
+                free(cache_lines[first].text);
+                first = (first + 1) % limit;
+                count--;
+                trim = 1;
+            }
+            cache_lines[(first + count++) % limit] = (ScrollLine){dupstr(text), offset};
+        }
+        free(record);
+        failed = ferror(file);
+        fclose(file);
+    } else {
+        failed = errno != ENOENT;
+    }
+
+    if (added) {
+        if (count == limit) {
+            free(cache_lines[first].text);
+            first = (first + 1) % limit;
+            count--;
+        }
+        cache_lines[(first + count++) % limit] =
+            (ScrollLine){dupstr(added->text), added->body_offset};
+    }
+
+    if (!failed && (added || trim))
+        failed = write_conversation(path, first, count) < 0;
+    lock.l_type = F_UNLCK;
+    fcntl(cache_lock, F_SETLK, &lock);
+
+    for (size_t i = 0; i < count; i++) {
+        ScrollLine line = cache_lines[(first + i) % limit];
+        if (!added && count - i <= (size_t)scrollback_limit)
+            w->lines[w->nlines++] = line;
+        else
+            free(line.text);
+    }
+    if (failed) {
+        close(cache_lock);
+        cache_lock = -1;
+        appendf(w->srv->windows, "* cannot update conversation cache %s", path);
+    }
+}
+
 static void window_insert(Server *s, Window *w)
 {
     Window **link = &s->windows;
@@ -375,6 +511,7 @@ static Window *window_new(Server *s, const char *name, Wintype type)
     w->srv = s;
     w->lines = xalloc_array(scrollback_limit, sizeof *w->lines);
     window_insert(s, w);
+    conversation_cache(w, NULL);
     dirty |= DRAW_TREE;
     monitor_query(w, '+');
     return w;
@@ -525,6 +662,7 @@ static void win_append_raw(Window *w, const char *text, int keep_formatting, siz
     if (body_offset > strlen(clean)) body_offset = strlen(clean);
     w->lines[w->nlines++] = (ScrollLine){line, strlen(stamp) + body_offset};
     free(clean);
+    conversation_cache(w, &w->lines[w->nlines - 1]);
     if (w->scroll > 0 && w->scroll < scrollback_limit * MAXWRAPROWS) w->scroll++;
     dirty |= w == curwin ? DRAW_CHAT : DRAW_TREE;
 }
@@ -2151,6 +2289,25 @@ static int ensure_user_dir(const char *path)
     }
     fprintf(stderr, "irc9: cannot create %s: %s\n", path, strerror(errno));
     return -1;
+}
+
+static void init_conversation_cache(void)
+{
+    const char *home = getenv("HOME");
+    char lock_path[PATH_MAX];
+    if (!home || !*home ||
+        snprintf(cache_dir, sizeof cache_dir, "%s/.irc9/cache", home) >= (int)sizeof cache_dir ||
+        snprintf(lock_path, sizeof lock_path, "%s/.lock", cache_dir) >= (int)sizeof lock_path) {
+        fprintf(stderr, "irc9: cannot locate ~/.irc9/cache\n");
+        return;
+    }
+    if (ensure_user_dir(cache_dir) < 0) return;
+    cache_lock = open(lock_path, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+    if (cache_lock < 0) {
+        fprintf(stderr, "irc9: cannot open %s: %s\n", lock_path, strerror(errno));
+        return;
+    }
+    cache_lines = xalloc_array(log_limit, sizeof *cache_lines);
 }
 
 static void create_user_dirs(void)
@@ -3882,7 +4039,7 @@ static void on_signal(int sig)
 static void print_usage(FILE *out, const char *program)
 {
     fprintf(out, "usage: %s [-h|--help] [-v|--version] [-s|--silent] "
-                 "[-C|--colored] [-c|--color RRGGBB] [--scrollback LINES] [--history]"
+                 "[-C|--colored] [-c|--color RRGGBB] [--scrollback LINES] [--history] [--log N]"
 #ifdef WITH_FUN
                  " [--scripts DIR]"
 #endif
@@ -3924,14 +4081,15 @@ int main(int argc, char **argv)
             }
             scripts_dir = argv[i];
 #endif
-        } else if (options && strcmp(arg, "--scrollback") == 0) {
+        } else if (options && (strcmp(arg, "--scrollback") == 0 || strcmp(arg, "--log") == 0)) {
             int limit = parse_scrollback_limit(++i < argc ? argv[i] : NULL);
             if (!limit) {
-                fprintf(stderr, "irc9: --scrollback requires a line count from 1 to %d\n",
-                        INT_MAX / MAXWRAPROWS);
+                fprintf(stderr, "irc9: %s requires a line count from 1 to %d\n",
+                        arg, INT_MAX / MAXWRAPROWS);
                 return 1;
             }
-            scrollback_limit = limit;
+            if (strcmp(arg, "--log") == 0) log_limit = limit;
+            else scrollback_limit = limit;
         } else if (!path && (!options || arg[0] != '-' || arg[1] == 0)) {
             path = arg;
         } else {
@@ -3947,6 +4105,7 @@ int main(int argc, char **argv)
     }
 
     create_user_dirs();
+    if (log_limit) init_conversation_cache();
     signal(SIGPIPE, SIG_IGN);
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
@@ -4038,6 +4197,9 @@ int main(int argc, char **argv)
     for (Server *s = servers; s; s = s->next)
         if (s->connecting) pending = 1;
 #endif
+
+    if (cache_lock >= 0) close(cache_lock);
+    free(cache_lines);
 
     for (Server *s = servers; s; ) {
         Server *sn = s->next;

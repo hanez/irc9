@@ -32,6 +32,11 @@ Use `--scrollback LINES` to set how many lines each window retains. The default
 is 500 lines. For example, `./irc9 --scrollback 2000` keeps 2000 lines per window.
 Use `--history` to save submitted slash and colon commands to `~/.irc9/history` and
 recall the 256 most recent commands with Up and Down across sessions.
+Use `--log N` to keep the latest N scrollback lines per channel or private chat
+in `~/.irc9/cache/CONVERSATION`. Cache filenames include the conversation name
+and a server-specific suffix. Run irc9 with `--log N` again to restore the
+cached lines when you rejoin a channel or reopen a private chat. The window
+displays up to its configured scrollback limit.
 
 With no config path, irc9 reads `~/.irc9/config`. Pass a config file path
 on the command line to use a different file. When irc9 uses the default config

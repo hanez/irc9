@@ -10,6 +10,8 @@ irc9 \- terminal IRC client
 .RB [ \-\-scrollback
 .IR lines ]
 .RB [ \-\-history ]
+.RB [ \-\-log
+.IR N ]
 .RB [ \-\-scripts
 .IR directory ]
 .RI [ config ]
@@ -58,6 +60,13 @@ Save slash and colon commands and recall the most recent 256 with Up and Down.
 If the history file is absent, irc9 moves
 .I ~/.irc9_history
 into place when available.
+.TP
+.BI \-\-log " N"
+Keep the latest N scrollback lines per channel or private chat in
+.IR ~/.irc9/cache/CONVERSATION .
+The filename includes the conversation name and a server-specific suffix.
+Run irc9 with this option again to restore cached lines when reopening a
+conversation, up to the window's scrollback limit.
 .TP
 .BI \-\-scripts " directory"
 Read Fun scripts from the specified directory.
