@@ -677,6 +677,26 @@ static void appendf(Window *w, const char *fmt, ...)
     win_append_raw(w, buf, 0, 0);
 }
 
+static void check_day_change(time_t now)
+{
+    static struct tm previous;
+    static time_t last_check;
+    struct tm today;
+    if (now == last_check || !localtime_r(&now, &today)) return;
+    last_check = now;
+    int changed = previous.tm_mday && (previous.tm_year != today.tm_year ||
+                                      previous.tm_yday != today.tm_yday);
+    previous = today;
+    if (!changed) return;
+
+    char date[128];
+    if (!strftime(date, sizeof date, "%a %b %d %Y", &today)) return;
+    for (Server *s = servers; s; s = s->next)
+        for (Window *w = s->windows; w; w = w->next)
+            if (w->type == W_CHANNEL)
+                appendf(w, "--- Day changed %s", date);
+}
+
 static ActiveNick **active_nick_slot(Server *s, const char *nick)
 {
     ActiveNick **slot = &s->active_nicks;
@@ -4172,6 +4192,7 @@ int main(int argc, char **argv)
     redraw();
 
     while (!quit_flag) {
+        check_day_change(time(NULL));
         terminal_read_keys();
         if (quit_flag) break;
 
@@ -4203,6 +4224,7 @@ int main(int argc, char **argv)
             nf++;
         }
         poll(fds, (nfds_t)nf, 50);
+        check_day_change(time(NULL));
 
         for (int i = 0; i < nf; i++)
             if (fds[i].revents & (POLLIN | POLLHUP | POLLERR))
