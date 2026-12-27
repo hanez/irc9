@@ -19,7 +19,7 @@
 .vscode/
 
 # Dev files
-NOTES
+NOTES.md
 
 # OS junk
 .DS_Store
