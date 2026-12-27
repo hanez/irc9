@@ -18,6 +18,9 @@
 .idea/
 .vscode/
 
+# Dev files
+NOTES
+
 # OS junk
 .DS_Store
 Thumbs.db
