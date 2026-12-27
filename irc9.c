@@ -2639,6 +2639,26 @@ static void fun_output(Window *window, const Value *value)
     }
 }
 
+/* Serialize channel nicknames with the same status suffix as /names. */
+static char *fun_channel_names(Window *window)
+{
+    size_t size = 1;
+    for (Member *m = window->members; m; m = m->next)
+        size = size_add(size, strlen(m->nick) + 1 + (m->status != 0));
+
+    char *names = xmalloc(size);
+    char *end = names;
+    for (Member *m = window->members; m; m = m->next) {
+        if (end != names) *end++ = ' ';
+        size_t len = strlen(m->nick);
+        memcpy(end, m->nick, len);
+        end += len;
+        if (m->status) *end++ = '*';
+    }
+    *end = '\0';
+    return names;
+}
+
 static void run_fun(Window *window, char *args)
 {
     if (!window) return;
@@ -2688,6 +2708,7 @@ static void run_fun(Window *window, char *args)
     vm->on_error_repl = fun_runtime_error;
 
     Window *target = input_target(window);
+    char *names = window->type == W_CHANNEL ? fun_channel_names(window) : NULL;
     struct {
         const char *key;
         const char *value;
@@ -2696,7 +2717,8 @@ static void run_fun(Window *window, char *args)
         {"FUN_ARGS", args, NULL},
         {"IRC9_NICK", window->srv->nick, NULL},
         {"IRC9_SERVER", window->srv->host, NULL},
-        {"IRC9_TARGET", target ? target->name : "", NULL}
+        {"IRC9_TARGET", target ? target->name : "", NULL},
+        {"IRC9_NAMES", names ? names : "", NULL}
     };
 
     size_t published = 0;
@@ -2730,6 +2752,7 @@ static void run_fun(Window *window, char *args)
         free(saved);
     }
 
+    free(names);
     vm_free(vm);
     free(vm);
     bytecode_free(script);

@@ -178,24 +178,38 @@ direct equivalent in the generated config.
 
 ## Fun scripts
 
-Build with `make WITH_FUN=1` to embed Fun. This uses the installed Fun headers
-and `libfun_core`. Set `FUN_CPPFLAGS` and `FUN_LDLIBS` if Fun is installed in
-a nonstandard location. A plain `make` builds without Fun.
+### Build and run
 
-Put your scripts in `~/.irc9/scripts/` or start irc9 with `--scripts /path/to/scripts`
-to use another directory. For example, start with `./irc9 --scripts ./scripts`
-from this repository and type `:fun greet Ada` in a channel or query to run
-[`scripts/greet.fun`](scripts/greet.fun). The `.fun` extension is optional.
+Build irc9 with `make -B WITH_FUN=1` to enable scripting. The build uses the
+installed Fun headers and `libfun_core`. Set `FUN_CPPFLAGS` and `FUN_LDLIBS`
+if Fun is installed in a nonstandard location. A plain `make` builds without Fun.
 
-Scripts run synchronously in a fresh VM with the same permissions as irc9.
-Use `env("FUN_ARGS")` for the remaining command text and `env("IRC9_NICK")`,
-`env("IRC9_SERVER")`, and `env("IRC9_TARGET")` for the current nick, server
-hostname, and channel or query name. The target is empty in a server window.
+irc9 looks for scripts in `~/.irc9/scripts/` by default. To run the bundled
+scripts from the repository root, start irc9 with `./irc9 --scripts ./scripts`.
+Run a script with `:fun <script> [args]`. The `.fun` extension is optional.
 
-Each value emitted by `print()` or `echo()` is displayed in the invoking
-window. To send a message to the current channel or query, emit
-`print({"irc9_say": "Hello!"})`. irc9 sends messages from successful runs
-through its normal chat handling.
+- `:fun greet Ada` sends a greeting from a channel or query. [greet.fun](scripts/greet.fun)
+- `:fun names` displays the current channel's nicknames alphabetically on one line, with status asterisks where applicable. [names.fun](scripts/names.fun)
+
+### Script environment
+
+Each script runs synchronously in a fresh Fun VM with the same permissions as
+irc9. Use `env("VARIABLE")` to read the values irc9 supplies for that invocation.
+
+| Variable | Value |
+| --- | --- |
+| `FUN_ARGS` | Remaining command text after the script name, with leading spaces and tabs removed. Empty when no arguments are supplied. |
+| `IRC9_NICK` | Your current nickname on the invoking window's server. |
+| `IRC9_SERVER` | Hostname of the invoking window's server. |
+| `IRC9_TARGET` | Channel or query name. Empty in a server window. |
+| `IRC9_NAMES` | Space-separated nicknames from the current channel's locally tracked member list, in `/names` order. Members with a tracked prefix status have a trailing `*`. Empty outside a channel or when the member list is empty. |
+
+### Output
+
+Values emitted by `print()` or `echo()` appear in the invoking window. To send
+a message to the current channel or query, emit
+`print({"irc9_say": "Hello!"})`. irc9 sends messages from successful script
+runs through its normal chat handling.
 
 ## Layout
 
