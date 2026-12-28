@@ -610,6 +610,7 @@ static void window_close(Server *s, Window *w)
   dirty |= DRAW_CONTENT;
 }
 
+#ifdef WITH_FUN
 static int hex_digit(int c)
 {
   if (c >= '0' && c <= '9') return c - '0';
@@ -693,6 +694,7 @@ static char *expand_fun_colors(const char *s)
   out[j] = '\0';
   return out;
 }
+#endif
 
 static char *strip_ircfmt(const char *s)
 {
@@ -2575,17 +2577,17 @@ static void remember_nick(const char *nick)
   for (int i = 0; i < nrecent; i++) {
     if (strcasecmp(recent_nicks[i], nick) == 0) {
       char tmp[NICKLEN];
-      snprintf(tmp, sizeof tmp, "%s", recent_nicks[i]);
+      memcpy(tmp, recent_nicks[i], sizeof tmp);
       memmove(recent_nicks + 1, recent_nicks,
               (size_t)i * sizeof *recent_nicks);
-      snprintf(recent_nicks[0], NICKLEN, "%s", tmp);
+      memcpy(recent_nicks[0], tmp, sizeof tmp);
       return;
     }
   }
   if (nrecent < MAXRECENT) nrecent++;
   memmove(recent_nicks + 1, recent_nicks,
           (size_t)(MAXRECENT - 1) * sizeof *recent_nicks);
-  snprintf(recent_nicks[0], NICKLEN, "%s", nick);
+  snprintf(recent_nicks[0], NICKLEN, "%.*s", NICKLEN - 1, nick);
 }
 
 /* Matching nicks from the current window, recently completed ones first. */
@@ -2612,7 +2614,7 @@ static int nick_candidates(char out[][NICKLEN], int cap, const char *prefix)
     int dup = 0;
     for (int j = 0; j < n; j++)
       if (strcasecmp(out[j], m->nick) == 0) { dup = 1; break; }
-    if (!dup) snprintf(out[n++], NICKLEN, "%s", m->nick);
+    if (!dup) snprintf(out[n++], NICKLEN, "%.*s", NICKLEN - 1, m->nick);
   }
   return n;
 }
