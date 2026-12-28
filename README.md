@@ -76,6 +76,8 @@ around + some more keys you can use.
 
 ## Build and run
 
+We are testing on Arch/Artix (glibc) and Alpine (musl) Linux.
+
 ```sh
 make
 ./irc9                 # finds a config automatically (see below)
@@ -407,11 +409,12 @@ private-message window. Typing in a server window tells you to pick a target.
 See [AUTHORS](AUTHORS) for project credits.
 
 - Armin Jenewein - <a@bsd.pm> - Founder
-- Johannes Findeisen - <you@hanez.org> - Contributor
+- Johannes Findeisen - <you@hanez.org> - Developer
 
 ## License
 
 Copyright 2026 Armin Jenewein
+Copyright 2026 Johannes Findeisen
 
 The code of irc9 is licensed under the terms of the Apache-2.0 license. See
 LICENSE for details.
