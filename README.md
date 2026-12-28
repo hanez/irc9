@@ -76,7 +76,7 @@ around + some more keys you can use.
 
 ## Build and run
 
-We are testing on Arch/Artix (glibc) and Alpine (musl) Linux.
+We are testing on [Arch](https://archlinux.org/)/[Artix](https://artixlinux.org/) ([glibc](https://sourceware.org/glibc/)) and [Alpine](https://alpinelinux.org/) ([musl](https://musl.libc.org/)) Linux.
 
 ```sh
 make
@@ -413,8 +413,8 @@ See [AUTHORS](AUTHORS) for project credits.
 
 ## License
 
-Copyright 2026 Armin Jenewein
-Copyright 2026 Johannes Findeisen
+- Copyright 2026 Armin Jenewein
+- Copyright 2026 Johannes Findeisen
 
 The code of irc9 is licensed under the terms of the Apache-2.0 license. See
-LICENSE for details.
+[LICENSE](LICENSE) for details.
