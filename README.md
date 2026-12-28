@@ -355,7 +355,7 @@ session.
 | --- | --- |
 | `:colored` / `:nocolored` | Enable or disable nickname coloring for new lines and tree entries |
 | `:silent` / `:nosilent` | Hide or show future channel activity notices |
-| `:color RRGGBB` / `:nocolor` | Set the interface accent or restore the default cyan |
+| `:color RRGGBB` / `:nocolor` | Set the interface accent or restore the default cyan. See [COLORS.md](COLORS.md) for available colors|
 | `:scrollback LINES` / `:noscrollback` | Resize scrollback in every window or restore the 500-line default. Reducing the limit discards the oldest lines |
 | `:history` / `:nohistory` | Enable or disable saving and browsing slash and colon command history |
 | `:jump <#channel\|nick>` | Focus an open channel or private chat, preferring the current server |
