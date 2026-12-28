@@ -178,6 +178,8 @@ direct equivalent in the generated config.
 
 ## Fun scripts
 
+More about Fun: [https://xw3.org/fun/fun](https://xw3.org/fun/fun), have Fun!
+
 ### Build and run
 
 Build irc9 with `make -B WITH_FUN=1` to enable scripting. The build uses the

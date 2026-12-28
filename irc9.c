@@ -2653,23 +2653,34 @@ static void fun_output(Window *window, const Value *value)
     char *text = value_to_string_alloc(value);
     if (text) {
         for (char *p = text; *p; p++)
-            if ((unsigned char)*p < ' ' || *p == 127) *p = ' ';
-        appendf(window, "%s", text);
+            if (((unsigned char)*p < ' ' && *p != '\003' && *p != '\002' &&
+                 *p != '\x1f' && *p != '\x0f' && *p != '\x16' && *p != '\x1d') ||
+                *p == 127)
+                *p = ' ';
+        win_append_raw(window, text, 1, 0);
         free(text);
     }
 }
 
-/* Serialize channel nicknames with the same status suffix as /names. */
-static char *fun_channel_names(Window *window)
+/* Serialize channel nicknames with the same status suffix as /names.
+ * When colored is non-zero, prefix each nick with a mIRC color code so the
+ * Fun script can preserve the channel-tree colors in its output. */
+static char *fun_channel_names(Window *window, int colored)
 {
     size_t size = 1;
-    for (Member *m = window->members; m; m = m->next)
+    for (Member *m = window->members; m; m = m->next) {
         size = size_add(size, strlen(m->nick) + 1 + (m->status != 0));
+        if (colored) size = size_add(size, 4); /* \003NN */
+    }
 
     char *names = xmalloc(size);
     char *end = names;
     for (Member *m = window->members; m; m = m->next) {
         if (end != names) *end++ = ' ';
+        if (colored) {
+            int color = nick_color(window->srv, m->nick, strlen(m->nick));
+            end += sprintf(end, "\003%02d", color);
+        }
         size_t len = strlen(m->nick);
         memcpy(end, m->nick, len);
         end += len;
@@ -2677,6 +2688,19 @@ static char *fun_channel_names(Window *window)
     }
     *end = '\0';
     return names;
+}
+
+static int fun_wants_colored_names(const char *args)
+{
+    if (!args) return 0;
+    for (const char *p = args; *p; p++) {
+        if (*p != '-' || p[1] != 'c') continue;
+        char before = p == args ? ' ' : p[-1];
+        char after = p[2];
+        if ((before == ' ' || before == '\t') && (after == 0 || after == ' ' || after == '\t'))
+            return 1;
+    }
+    return 0;
 }
 
 static void run_fun(Window *window, char *args)
@@ -2728,7 +2752,8 @@ static void run_fun(Window *window, char *args)
     vm->on_error_repl = fun_runtime_error;
 
     Window *target = input_target(window);
-    char *names = window->type == W_CHANNEL ? fun_channel_names(window) : NULL;
+    int colored_names = fun_wants_colored_names(args);
+    char *names = window->type == W_CHANNEL ? fun_channel_names(window, colored_names) : NULL;
     struct {
         const char *key;
         const char *value;
