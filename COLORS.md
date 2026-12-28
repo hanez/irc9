@@ -4,19 +4,49 @@
 
 The interface accent (channel tree and divider) is set with
 `-c RRGGBB`, `--color RRGGBB`, or `:color RRGGBB`. Any six-digit
-hexadecimal RGB value is accepted; it is not limited to the 60-color
-nick/channel palette below.
+hexadecimal RGB value is accepted — all 16,777,216 `RRGGBB` combinations
+work, including any gray such as `808080`, `666666`, or `C0C0C0`. There is
+no fixed 60-color or 216-color limit on the accent; the tables below cover
+the named xterm palette entries and their 256-color fallbacks.
 
-- On true-color terminals (`COLORS >= 0x1000000`, such as `xterm-direct`),
-  the exact `RRGGBB` value is used.
+- On true-color terminals (`COLORS >= 0x1000000` — irc9 requests
+  `alacritty-direct` or `xterm-direct` whenever `TERM` starts with `xterm`
+  or contains `256color` or `-direct`), the exact `RRGGBB` value is used.
 - On 256-color terminals, irc9 maps the requested RGB value to the nearest
   entry in the 216-color xterm 6x6x6 cube (xterm indices 16-231, with RGB
-  levels `0`, `95`, `135`, `175`, `215`, `255`). That includes grays
-  like `5F5F5F`, `878787`, `AFAFAF`, and `D7D7D7`, which is why a gray
-  accent works even though it is absent from the 60-color palette. The
-  mapping is `16 + 36 * ((r + 25) / 51) + 6 * ((g + 25) / 51) + (b + 25) / 51`
+  levels `0`, `95`, `135`, `175`, `215`, `255`). The mapping is
+  `16 + 36 * ((r + 25) / 51) + 6 * ((g + 25) / 51) + (b + 25) / 51`
   in `update_accent()` in `irc9.c`.
 - On terminals with fewer than 256 colors, the accent is cyan.
+
+### Neutral grays
+
+The 256-color cube contains six neutral grays (`R=G=B`), so these exact
+grays also work on 256-color terminals:
+
+| Example | RRGGBB | xterm color | Name |
+| --- | --- | --- | --- |
+| <span style="color:#000000">████</span> | `000000` | 16 | Grey0 |
+| <span style="color:#5F5F5F">████</span> | `5F5F5F` | 59 | Grey37 |
+| <span style="color:#878787">████</span> | `878787` | 102 | Grey53 |
+| <span style="color:#AFAFAF">████</span> | `AFAFAF` | 145 | Grey69 |
+| <span style="color:#D7D7D7">████</span> | `D7D7D7` | 188 | Grey84 |
+| <span style="color:#FFFFFF">████</span> | `FFFFFF` | 231 | Grey100 |
+
+On true-color terminals, any other gray value works as well. For example,
+these grays display exactly as written and snap to the listed cube color on
+256-color terminals:
+
+| Example | RRGGBB | Nearest 256-color fallback |
+| --- | --- | --- |
+| <span style="color:#202020">████</span> | `202020` | 59 `5F5F5F` Grey37 |
+| <span style="color:#404040">████</span> | `404040` | 59 `5F5F5F` Grey37 |
+| <span style="color:#666666">████</span> | `666666` | 102 `878787` Grey53 |
+| <span style="color:#808080">████</span> | `808080` | 145 `AFAFAF` Grey69 |
+| <span style="color:#999999">████</span> | `999999` | 145 `AFAFAF` Grey69 |
+| <span style="color:#B0B0B0">████</span> | `B0B0B0` | 145 `AFAFAF` Grey69 |
+| <span style="color:#C0C0C0">████</span> | `C0C0C0` | 188 `D7D7D7` Grey84 |
+| <span style="color:#E0E0E0">████</span> | `E0E0E0` | 188 `D7D7D7` Grey84 |
 
 ### 256-color accent cube (216 colors)
 
