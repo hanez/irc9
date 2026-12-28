@@ -6,6 +6,73 @@ A deliberately minimal console IRC client in C. No network list, no settings
 commands, no plugins. Just servers, windows, timestamps, and two keys to move
 around + some more keys you can use.
 
+## Features
+
+- Multiple servers in a single session, configured in one file with optional
+  custom display names.
+- Plain TCP and TLS/SSL connections (OpenSSL, SNI, system CA verification when
+  a CA bundle is available), with automatic reconnect after disconnects.
+- Non-blocking DNS, connect, and TLS handshake in the background, so the UI
+  stays usable offline; failed servers retry automatically and show a startup
+  spinner while connecting or running startup commands.
+- Per-server SASL PLAIN authentication and `autocommand` sequences after
+  registration, including raw IRC lines.
+- Automatic startup channel joins with optional comma-separated slash or
+  `:fun` commands that run after each join succeeds.
+- Per-server nickname blacklists that suppress incoming channel messages,
+  private messages, and notices.
+- Global command aliases for `/` and `:` commands, and `sticky` startup chats
+  that stay visible when inactive windows are hidden.
+- Optional stripping of incoming IRC formatting codes (`strip_formatting`).
+- ncursesw split interface: a collapsible tree of servers, channels, and
+  private chats on the left, and a scrollback pane with `[HH:MM]` timestamps
+  on the right.
+- Wrapped channel topics pinned at the top of the chat pane, and a status line
+  showing time, nick, server, port, TLS state, and user modes.
+- Unread counters per window and per server (including folded servers) for
+  chat messages, actions, and chat notices.
+- Configurable accent color (`-c RRGGBB` / `:color`), nickname coloring
+  (`-C` / `:colored`) with a 60-color palette on 256-color terminals, and a
+  green own nick.
+- Full hostmasks on joins, parts, and quits; nick, mode, kick, topic, and
+  invite events; CTCP `ACTION`, `VERSION`, `PING`, `TIME`, and `USERINFO`.
+- Irssi-style `--- Day changed ...` markers in channels at local midnight.
+- Configurable per-window scrollback (default 500 lines), optional persistent
+  slash/colon command history (`--history`, 256 entries across sessions), and
+  optional conversation cache (`--log N`) restored on rejoin or restart.
+- Silent mode (`-s` / `:silent`) to hide channel activity, nickname-change,
+  and mode-change notices.
+- Keyboard navigation and editing: `Ctrl+N`/`Ctrl+P` (or `Ctrl+Down`/
+  `Ctrl+Up`) to switch windows, `Ctrl+PgUp`/`Ctrl+PgDn` to scroll the tree,
+  `Enter` to fold servers or toggle sticky chats, `PageUp`/`PageDown` to
+  scroll, `Tab` to complete commands and nicks (cycling matches, recently
+  completed nicks first), word and character line editing, `Ctrl+L` to clear
+  the screen, `Ctrl+T` copy view, `Ctrl+Y` to hide or show the tree and topic,
+  `Ctrl+O` to hide inactive chats, and `Ctrl+S` to save scrollback to a new
+  text file.
+- Runtime colon options: `:colored`/`:nocolored`, `:silent`/`:nosilent`,
+  `:color`/`:nocolor`, `:scrollback`/`:noscrollback`, `:history`/`:nohistory`,
+  `:jump`, `:version`, and `:help`.
+- IRC commands for joining, parting, messaging, notices, queries, nick
+  changes, WHOIS, WHO, actions, CTCP, PING, away, topics, invites, kicks,
+  modes (`/op`, `/deop`, `/voice`, `/devoice`, `/ban`, `/unban`), channel and
+  server info, `/raw`, `/close`, `/clear`, `/reconnect`, `/quit`, and `/help`.
+- `/n` and `/names` nicklists in alphabetical order with status asterisks for
+  channel privileges.
+- Optional Fun scripting (`make WITH_FUN=1`, `--scripts`): `:fun <script>
+  [args]` runs scripts in a fresh Fun VM with `FUN_ARGS`, `IRC9_NICK`,
+  `IRC9_SERVER`, `IRC9_TARGET`, and `IRC9_NAMES` available via `env()`.
+- Fun scripts can print to the invoking window, send chat messages via
+  `print({"irc9_say": "..."})`, and color output with
+  `<RRGGBB>text</RRGGBB>` RGB markup.
+- Bundled Fun scripts: `greet.fun`, `names.fun` (with `-c` to keep tree nick
+  colors), `colors.fun`, `md5.fun`, `sha256.fun`, and `sha512.fun`.
+- `irssi2irc9` Python 3 converter for Irssi configs: servers, ports, TLS,
+  identities, SASL credentials, autojoin channels, and supported
+  `autosendcmd` commands.
+- `-v`/`--version` and `-h`/`--help` flags, automatic config discovery with
+  migration from `~/.irc9rc`, and explicit config file paths.
+
 ## Build and run
 
 ```sh
