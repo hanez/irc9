@@ -889,6 +889,13 @@ static void member_rename(Window *w, const char *oldnick, const char *newnick)
     if (m) snprintf(m->nick, sizeof m->nick, "%s", newnick);
 }
 
+static int member_cmp(const void *a, const void *b)
+{
+    const Member *const *left = (const Member *const *)a;
+    const Member *const *right = (const Member *const *)b;
+    return strcasecmp((*left)->nick, (*right)->nick);
+}
+
 /* Print the locally tracked nicklist in a channel's scrollback. */
 static void show_names(Window *w)
 {
@@ -901,12 +908,22 @@ static void show_names(Window *w)
     size_t count = 0;
     for (Member *m = w->members; m; m = m->next) count++;
 
+    Member **sorted = NULL;
+    if (count > 0) {
+        sorted = xmalloc(count * sizeof *sorted);
+        size_t i = 0;
+        for (Member *m = w->members; m; m = m->next)
+            sorted[i++] = m;
+        qsort(sorted, count, sizeof *sorted, member_cmp);
+    }
+
     char line[MAXLINE * 2];
     int len = snprintf(line, sizeof line, "* %zu on %s:", count, w->name);
     if (len < 0) len = 0;
     if ((size_t)len >= sizeof line) len = (int)sizeof line - 1;
 
-    for (Member *m = w->members; m; m = m->next) {
+    for (size_t i = 0; i < count; i++) {
+        Member *m = sorted[i];
         size_t room = sizeof line - (size_t)len - 1;
         int add;
         if (colored_nicks && terminal_color)
@@ -920,6 +937,7 @@ static void show_names(Window *w)
     }
     line[len] = 0;
     win_append_raw(w, line, colored_nicks, 0);
+    free(sorted);
 }
 
 /* ------------------------------------------------------------------ */
@@ -2743,7 +2761,6 @@ static void run_fun(Window *window, char *args)
         else
             appendf(window, "* :fun: cannot compile %s", path);
         return;
-    }
 
     VM *vm = xmalloc(sizeof *vm);
     vm_init(vm);
