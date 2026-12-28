@@ -610,6 +610,90 @@ static void window_close(Server *s, Window *w)
     dirty |= DRAW_CONTENT;
 }
 
+static int hex_digit(int c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return 10 + c - 'a';
+    if (c >= 'A' && c <= 'F') return 10 + c - 'A';
+    return -1;
+}
+
+static int parse_rrggbb(const char *s, long *rgb)
+{
+    long value = 0;
+    for (int i = 0; i < 6; i++) {
+        int digit = hex_digit((unsigned char)s[i]);
+        if (digit < 0) return 0;
+        value = value * 16 + digit;
+    }
+    *rgb = value;
+    return 1;
+}
+
+static int rgb24_to_term(int rgb)
+{
+    rgb &= 0xffffff;
+    if (terminal_color && COLORS >= 256) {
+        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+        /* xterm 6x6x6 color cube: 16 + 36*r + 6*g + b (levels 0..5). */
+        return 16 + 36 * ((r + 25) / 51) + 6 * ((g + 25) / 51) + (b + 25) / 51;
+    }
+    {
+        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+        int maxc = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        int minc = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        int ansi;
+        if (maxc < 48) ansi = 0;
+        else if (maxc - minc < 32) ansi = (maxc > 160) ? 7 : 8;
+        else if (r >= g && r >= b) ansi = (g > 96) ? 3 : 1;
+        else if (g >= r && g >= b) ansi = (b > 96) ? 6 : 2;
+        else ansi = (r > 96) ? 5 : 4;
+        /* sentinel: terminal basic ANSI color index (0-8), not mIRC 0-15 */
+        return 0x2000000 + ansi;
+    }
+}
+
+static void append_hex_rgb(char *out, size_t outsz, size_t *j, long rgb)
+{
+    /* Internal escape: \004<color>; sets foreground. Decimal terminal color
+     * index, or 0x1000000+RGB for direct color. Terminated by ';'. */
+    int color = rgb24_to_term((int)rgb);
+    *j += (size_t)snprintf(out + *j, outsz > *j ? outsz - *j : 0, "\004%d;", color);
+}
+
+static char *expand_fun_colors(const char *s)
+{
+    size_t n = strlen(s);
+    size_t outsz = size_add(n * 4, 32);
+    char *out = xmalloc(outsz);
+    size_t j = 0;
+
+    for (size_t i = 0; i < n; ) {
+        if (s[i] == '<') {
+            long rgb;
+            if (i + 8 <= n && s[i + 1] != '/' && parse_rrggbb(s + i + 1, &rgb) && s[i + 7] == '>') {
+                append_hex_rgb(out, outsz, &j, rgb);
+                i += 8;
+                continue;
+            }
+            if (i + 9 <= n && s[i + 1] == '/' && parse_rrggbb(s + i + 2, &rgb) && s[i + 8] == '>') {
+                j += (size_t)snprintf(out + j, outsz > j ? outsz - j : 0, "\004;");
+                i += 9;
+                continue;
+            }
+        }
+        out[j++] = s[i++];
+        if (j + 32 >= outsz) {
+            outsz = size_add(outsz * 2, 32);
+            char *grown = realloc(out, outsz);
+            if (!grown) { free(out); return dupstr(s); }
+            out = grown;
+                    }
+    }
+    out[j] = '\0';
+    return out;
+}
+
 static char *strip_ircfmt(const char *s)
 {
     size_t n = strlen(s);
@@ -618,14 +702,21 @@ static char *strip_ircfmt(const char *s)
     for (size_t i = 0; i < n; i++) {
         unsigned char c = (unsigned char)s[i];
         if (c == 0x02 || c == 0x1d || c == 0x1f || c == 0x16 || c == 0x0f) continue;
+        if (c == 0x04) {
+            size_t k = i + 1;
+            while (k < n && isdigit((unsigned char)s[k])) k++;
+            if (k < n && s[k] == ';') i = k;
+            continue;
+        }
         if (c == 0x03) {
             i++;
             if (i < n && isdigit((unsigned char)s[i])) {
                 i++;
                 if (i < n && isdigit((unsigned char)s[i])) i++;
+                while (i < n && isdigit((unsigned char)s[i])) i++;
                 if (i < n && s[i] == ',' && i + 1 < n && isdigit((unsigned char)s[i + 1])) {
                     i += 2;
-                    if (i < n && isdigit((unsigned char)s[i])) i++;
+                    while (i < n && isdigit((unsigned char)s[i])) i++;
                 }
             }
             i--;
@@ -2670,12 +2761,14 @@ static void fun_output(Window *window, const Value *value)
 
     char *text = value_to_string_alloc(value);
     if (text) {
-        for (char *p = text; *p; p++)
-            if (((unsigned char)*p < ' ' && *p != '\003' && *p != '\002' &&
+        char *colored = expand_fun_colors(text);
+        for (char *p = colored; *p; p++)
+            if (((unsigned char)*p < ' ' && *p != '\003' && *p != '\002' && *p != '\004' &&
                  *p != '\x1f' && *p != '\x0f' && *p != '\x16' && *p != '\x1d') ||
                 *p == 127)
                 *p = ' ';
-        win_append_raw(window, text, 1, 0);
+        win_append_raw(window, colored, 1, 0);
+        free(colored);
         free(text);
     }
 }
@@ -2761,6 +2854,7 @@ static void run_fun(Window *window, char *args)
         else
             appendf(window, "* :fun: cannot compile %s", path);
         return;
+    }
 
     VM *vm = xmalloc(sizeof *vm);
     vm_init(vm);
@@ -3420,6 +3514,12 @@ static int ircfmt_vislen(const char *s)
     for (size_t i = 0; s[i]; i++) {
         unsigned char c = (unsigned char)s[i];
         if (c == 0x02 || c == 0x1d || c == 0x1f || c == 0x16 || c == 0x0f) continue;
+        if (c == 0x04) {
+            size_t j = i + 1;
+            while (s[j] && isdigit((unsigned char)s[j])) j++;
+            if (s[j] == ';') i = j;
+            continue;
+        }
         if (c == 0x03) {
             i++;
             if (s[i] && isdigit((unsigned char)s[i])) {
@@ -3449,6 +3549,12 @@ static size_t ircfmt_bytes_for_vis(const char *s, int vis, int *used)
     for (; s[i]; i++) {
         unsigned char c = (unsigned char)s[i];
         if (c == 0x02 || c == 0x1d || c == 0x1f || c == 0x16 || c == 0x0f) continue;
+        if (c == 0x04) {
+            size_t j = i + 1;
+            while (s[j] && isdigit((unsigned char)s[j])) j++;
+            if (s[j] == ';') i = j;
+            continue;
+        }
         if (c == 0x03) {
             size_t j = i + 1;
             if (s[j] && isdigit((unsigned char)s[j])) {
@@ -3574,6 +3680,23 @@ static short terminal_pair(int fg, int bg)
     static short pairs[257][257];
     static int next = 2;
     if (!terminal_color || (fg < 0 && bg < 0)) return 0;
+
+    /* Direct 24-bit RGB color (internal \004RRGGBB encoding). */
+    if (fg >= 0x1000000 || bg >= 0x1000000) {
+        if (next >= COLOR_PAIRS || next > SHRT_MAX) return 0;
+        short pair = next;
+#ifdef NCURSES_EXT_COLORS
+        if (init_extended_pair(next, fg >= 0x1000000 ? fg : direct_color(fg),
+                               bg >= 0x1000000 ? bg : (bg < 0 ? bg : direct_color(bg))) == OK)
+            next++;
+#else
+        if (init_pair(next, fg >= 0x1000000 ? (int)(fg - 0x1000000) : fg,
+                      bg >= 0x1000000 ? (int)(bg - 0x1000000) : bg) == OK)
+            next++;
+#endif
+        return pair;
+    }
+
     short *pair = &pairs[fg + 1][bg + 1];
     if (*pair || next >= COLOR_PAIRS || next > SHRT_MAX) return *pair;
 #ifdef NCURSES_EXT_COLORS
@@ -3722,6 +3845,26 @@ static void draw_irc_text(int y, int x, const char *s, int maxvis)
         if (c == 0x16) { rev = !rev; style_dirty = 1; continue; }
         if (c == 0x1d) { continue; }
         if (c == 0x0f) { bold = ul = rev = 0; fg = bg = -1; style_dirty = 1; continue; }
+        if (c == 0x04) {
+            long color = 0;
+            size_t j = i + 1;
+            int saw = 0;
+            while (s[j] && isdigit((unsigned char)s[j])) {
+                saw = 1;
+                color = color * 10 + (s[j] - '0');
+                j++;
+            }
+            if (s[j] == ';') {
+                if (saw) { fg = (int)color; bg = -1; }
+                else { fg = -1; bg = -1; }
+                i = j;
+            } else {
+                /* malformed escape: reset */
+                fg = -1; bg = -1;
+            }
+            style_dirty = 1;
+            continue;
+        }
         if (c == 0x03) {
             int nfg = -1, nbg = -1, saw = 0;
             i++;
@@ -3740,8 +3883,16 @@ static void draw_irc_text(int y, int x, const char *s, int maxvis)
             continue;
         }
         if (style_dirty) {
+            int draw_fg = -1;
+            int draw_bg = -1;
+            if (fg >= 0x2000000) draw_fg = fg - 0x2000000;
+            else if (fg >= 0x1000000 || fg >= 16) draw_fg = fg;
+            else if (fg >= 0) draw_fg = irc_color(fg);
+            if (bg >= 0x2000000) draw_bg = bg - 0x2000000;
+            else if (bg >= 0x1000000 || bg >= 16) draw_bg = bg;
+            else if (bg >= 0) draw_bg = irc_color(bg);
             attr_set((bold ? A_BOLD : 0) | (ul ? A_UNDERLINE : 0) |
-                     (rev ? A_REVERSE : 0), terminal_pair(irc_color(fg), irc_color(bg)), NULL);
+                     (rev ? A_REVERSE : 0), terminal_pair(draw_fg, draw_bg), NULL);
             style_dirty = 0;
         }
         int width;
