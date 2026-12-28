@@ -2380,17 +2380,20 @@ static void read_server(Server *s)
 /* ------------------------------------------------------------------ */
 /* input line and commands                                             */
 
+/* A colon prefix always introduces a command, never a chat message. */
 static int is_option_command(const char *line)
+{
+    return *line == ':';
+}
+
+static int known_option_command(const char *name)
 {
     static const char *const names[] = {
         "help", "version", "colored", "nocolored", "silent", "nosilent",
         "history", "nohistory", "color", "nocolor", "scrollback", "noscrollback", "jump", "fun"
     };
-    if (*line++ != ':') return 0;
-    size_t len = strcspn(line, " \t");
     for (size_t i = 0; i < sizeof names / sizeof *names; i++)
-        if (strlen(names[i]) == len && strncmp(names[i], line, len) == 0)
-            return 1;
+        if (strcmp(names[i], name) == 0) return 1;
     return 0;
 }
 
@@ -3172,6 +3175,10 @@ static void do_option_command(Window *w, char *command)
 {
     char *name = next_word(&command);
     if (!w || !name) return;
+    if (!known_option_command(name)) {
+        appendf(w, "* unknown command: :%s (see :help)", name);
+        return;
+    }
     if (strcmp(name, "fun") == 0) {
 #ifdef WITH_FUN
         run_fun(w, command);

@@ -52,7 +52,8 @@ around + some more keys you can use.
   text file.
 - Runtime colon options: `:colored`/`:nocolored`, `:silent`/`:nosilent`,
   `:color`/`:nocolor`, `:scrollback`/`:noscrollback`, `:history`/`:nohistory`,
-  `:jump`, `:version`, and `:help`.
+  `:jump`, `:fun`, `:version`, and `:help`; unknown colon commands are
+  rejected locally instead of being sent to a channel.
 - IRC commands for joining, parting, messaging, notices, queries, nick
   changes, WHOIS, WHO, actions, CTCP, PING, away, topics, invites, kicks,
   modes (`/op`, `/deop`, `/voice`, `/devoice`, `/ban`, `/unban`), channel and
@@ -345,9 +346,10 @@ cancel. Existing files are protected from overwrites.
 
 ## Runtime options
 
-Type a command starting with `:` in the input line to use a command-line
-option inside irc9. Settings apply to the current session. Only the command names below are
-reserved. Other colon-prefixed text is sent as a chat message.
+Any input starting with `:` is treated as a runtime command, not a chat
+message. Unknown colon commands are reported in the current window and are
+never sent to the channel or private chat. Settings apply to the current
+session.
 
 | Command | Action |
 | --- | --- |
@@ -356,6 +358,8 @@ reserved. Other colon-prefixed text is sent as a chat message.
 | `:color RRGGBB` / `:nocolor` | Set the interface accent or restore the default cyan |
 | `:scrollback LINES` / `:noscrollback` | Resize scrollback in every window or restore the 500-line default. Reducing the limit discards the oldest lines |
 | `:history` / `:nohistory` | Enable or disable saving and browsing slash and colon command history |
+| `:jump <#channel\|nick>` | Focus an open channel or private chat, preferring the current server |
+| `:fun <script> [args]` | Run a Fun script (requires a build with Fun support) |
 | `:version` | Show the program version in the current window |
 | `:help` | List the runtime options in the current window |
 
