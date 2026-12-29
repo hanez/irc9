@@ -786,7 +786,7 @@ static void check_day_change(time_t now)
   if (!strftime(date, sizeof date, "%a %b %d %Y", &today)) return;
   for (Server *s = servers; s; s = s->next)
     for (Window *w = s->windows; w; w = w->next)
-      if (w->type == W_CHANNEL)
+      if (w->type == W_CHANNEL || w->type == W_QUERY)
         appendf(w, "--- Day changed %s", date);
 }
 
