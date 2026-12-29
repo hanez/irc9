@@ -98,6 +98,8 @@ irc9 assigns colors from a 60-color palette.
 Use `-c RRGGBB` or `--color RRGGBB` to replace the default cyan accent on
 the channel tree and divider. For example, `./irc9 --color FF8800` uses
 orange on terminals with true-color support.
+Use `--scolor RRGGBB` to set the selected channel tree row background. The
+default is `1c1c1c`. Terminals with fewer than 256 colors use reverse video.
 Use `--scrollback LINES` to set how many lines each window retains. The default
 is 500 lines. For example, `./irc9 --scrollback 2000` keeps 2000 lines per window.
 Use `--history` to save submitted slash and colon commands to `~/.irc9/history` and

@@ -220,6 +220,7 @@ static int colored_nicks;
 static int copy_view;
 static int tree_hidden;
 static long accent_color = -1;
+static int selection_color = 0x1c1c1c;
 
 enum {
   KEY_DELETE = KEY_MAX + 1,
@@ -3141,7 +3142,7 @@ static void do_command(Window *window, char *line)
   }
 }
 
-static int valid_accent_color(const char *value)
+static int valid_rgb_color(const char *value)
 {
   return value && strspn(value, "0123456789abcdefABCDEF") == 6 && value[6] == 0;
 }
@@ -3219,7 +3220,7 @@ static void do_option_command(Window *w, char *command)
     if (history_enabled) history_load();
   } else if (strcmp(name, "color") == 0) {
     dirty |= DRAW_LAYOUT;
-    if (valid_accent_color(value)) accent_color = strtol(value, NULL, 16);
+    if (valid_rgb_color(value)) accent_color = strtol(value, NULL, 16);
     else appendf(w, "* :color requires a six-digit hexadecimal color (RRGGBB)");
   } else if (strcmp(name, "nocolor") == 0) {
     dirty |= DRAW_LAYOUT;
@@ -3683,10 +3684,14 @@ static void update_accent(void)
   init_pair(1, color, -1);
 }
 
+/* A fixed RGB background with one cached pair per foreground. */
+#define TREE_SELECTION_BG 256
+
 /* Never recycle a pair while its cells may still be on screen. */
 static short terminal_pair(int fg, int bg)
 {
   static short pairs[257][257];
+  static short selection_pairs[257];
   static int next = 2;
   if (!terminal_color || (fg < 0 && bg < 0)) return 0;
 
@@ -3706,13 +3711,23 @@ static short terminal_pair(int fg, int bg)
     return pair;
   }
 
-  short *pair = &pairs[fg + 1][bg + 1];
+  int selected = bg == TREE_SELECTION_BG;
+  short *pair = selected ? &selection_pairs[fg + 1] : &pairs[fg + 1][bg + 1];
   if (*pair || next >= COLOR_PAIRS || next > SHRT_MAX) return *pair;
 #ifdef NCURSES_EXT_COLORS
   if (COLORS >= 0x1000000) {
     fg = direct_color(fg);
-    bg = direct_color(bg);
+    bg = selected ? selection_color : direct_color(bg);
+    if (selected && bg > 0 && bg < 8) bg |= 0x100;
+  } else
+#endif
+  if (selected) {
+    if (COLORS < 256) return 0;
+    int r = selection_color >> 16, g = (selection_color >> 8) & 255;
+    int b = selection_color & 255;
+    bg = 16 + 36 * ((r + 25) / 51) + 6 * ((g + 25) / 51) + (b + 25) / 51;
   }
+#ifdef NCURSES_EXT_COLORS
   if (init_extended_pair(next, fg, bg) == OK) *pair = next++;
 #else
   if (init_pair(next, fg, bg) == OK) *pair = next++;
@@ -3791,10 +3806,17 @@ static void draw_tree(void)
       if (index < tree_offset) continue;
       int y = 2 + index - tree_offset;
       if (y >= bottom) return;
+      short selection_pair = w == curwin ? terminal_pair(-1, TREE_SELECTION_BG) : 0;
+      attr_t selection_attr = w == curwin ? (selection_pair ? A_BOLD : A_REVERSE) : A_NORMAL;
+      if (w == curwin) {
+        attr_set(selection_attr, selection_pair, NULL);
+        erase_columns(y, 1, treew - 2);
+        attrset(A_NORMAL);
+      }
       if (w == s->windows) {
         if (treew > 3) {
           terminal_move(y, 1);
-          attrset(w == curwin ? (terminal_color ? A_BOLD | A_UNDERLINE : A_REVERSE) : A_BOLD);
+          attr_set(w == curwin ? selection_attr : A_BOLD, selection_pair, NULL);
           char marker = s->connected ? '*' : ' ';
           addch(s->tree_folded ? '+' : marker);
           long long unread = server_unread_messages(s);
@@ -3816,14 +3838,17 @@ static void draw_tree(void)
       }
       if (treew > 5) {
         terminal_move(y, 2);
-        terminal_accent();
+        attr_set(selection_attr, selection_pair, NULL);
+        if (w != curwin) terminal_accent();
         addstr(next_visible_window(w) ? "|-" : "\\-");
-        attrset(A_NORMAL);
-        if (w == curwin) attrset(terminal_color ? A_BOLD | A_UNDERLINE : A_REVERSE);
+        attr_set(selection_attr, selection_pair, NULL);
         if (colored_nicks && terminal_color) {
           int color = w->type == W_QUERY
             ? nick_color(s, w->name, strlen(w->name)) : w->channel_color;
-          if (color) color_set(terminal_pair(irc_color(color), -1), NULL);
+          if (color) {
+            short pair = terminal_pair(irc_color(color), selection_pair ? TREE_SELECTION_BG : -1);
+            if (pair) color_set(pair, NULL);
+          }
         }
         int columns = treew - 6;
         char suffix[32] = "";
@@ -4284,7 +4309,7 @@ static void on_signal(int sig)
 static void print_usage(FILE *out, const char *program)
 {
   fprintf(out, "usage: %s [-h|--help] [-v|--version] [-s|--silent] "
-               "[-C|--colored] [-c|--color RRGGBB] [--scrollback LINES] [--history] [--log N]"
+               "[-C|--colored] [-c|--color RRGGBB] [--scolor RRGGBB] [--scrollback LINES] [--history] [--log N]"
 #ifdef WITH_FUN
                " [--scripts DIR]"
 #endif
@@ -4310,12 +4335,14 @@ int main(int argc, char **argv)
       silent = 1;
     } else if (options && (strcmp(arg, "-C") == 0 || strcmp(arg, "--colored") == 0)) {
       colored_nicks = 1;
-    } else if (options && (strcmp(arg, "-c") == 0 || strcmp(arg, "--color") == 0)) {
-      if (++i == argc || !valid_accent_color(argv[i])) {
+    } else if (options && (strcmp(arg, "-c") == 0 || strcmp(arg, "--color") == 0 ||
+                           strcmp(arg, "--scolor") == 0)) {
+      if (++i == argc || !valid_rgb_color(argv[i])) {
         fprintf(stderr, "irc9: %s requires a six-digit hexadecimal color (RRGGBB)\n", arg);
         return 1;
       }
-      accent_color = strtol(argv[i], NULL, 16);
+      if (strcmp(arg, "--scolor") == 0) selection_color = strtol(argv[i], NULL, 16);
+      else accent_color = strtol(argv[i], NULL, 16);
     } else if (options && strcmp(arg, "--history") == 0) {
       history_enabled = 1;
 #ifdef WITH_FUN
