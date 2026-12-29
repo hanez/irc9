@@ -92,8 +92,7 @@ version and command-line usage.
 nickname-change and mode-change notices.
 `-C` and `--colored` color nicknames in channel and private chats and in
 nicklists. Your own nick is always green in this mode, including in the status
-line. Channel names in the tree keep their assigned color after the first
-incoming message. On xterm and terminals that advertise 256-color support,
+line. On xterm and terminals that advertise 256-color support,
 irc9 assigns colors from a 60-color palette.
 Use `-c RRGGBB` or `--color RRGGBB` to replace the default `000087` accent on
 the channel tree and divider. For example, `./irc9 --color FF8800` uses
@@ -357,7 +356,7 @@ session.
 
 | Command | Action |
 | --- | --- |
-| `:colored` / `:nocolored` | Enable or disable nickname coloring for new lines and tree entries |
+| `:colored` / `:nocolored` | Enable or disable nickname coloring for new chat lines and nicklists |
 | `:silent` / `:nosilent` | Hide or show future channel activity notices |
 | `:scolor RRGGBB` | Set the selected channel tree row background |
 | `:color RRGGBB` / `:nocolor` | Set the interface accent or restore cyan. See [COLORS.md](COLORS.md) for available colors|

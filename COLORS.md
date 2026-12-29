@@ -272,10 +272,9 @@ xterm color number identifies each entry uniquely.
 | <span style="color:#FFFFD7">████</span> | `FFFFD7` | 230 | Cornsilk1 |
 | <span style="color:#FFFFFF">████</span> | `FFFFFF` | 231 | Grey100 |
 
-## 60-color nick and channel palette
+## 60-color nickname palette
 
-On 256-color terminals, irc9 colors nicknames and channel names in the tree
-and chat panes from 60 chromatic entries of the cube above (the extended IRC
+On 256-color terminals, irc9 colors nicknames in chat panes and nicklists from 60 chromatic entries of the cube above (the extended IRC
 colors 28-87, mapped through `extended[]` in `irc_color()` in `irc9.c`).
 This palette is a subset of the 216 accent colors; grays are not part of it.
 

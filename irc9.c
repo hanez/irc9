@@ -95,7 +95,6 @@ typedef struct Window {
   int query_offline;
   int nlines;
   int unread;
-  int channel_color;
   int sticky;
   int scroll;
   int syncing;
@@ -1676,10 +1675,6 @@ static int parse_irc(char *line, char **prefix, char **cmd, char **argv, int max
 
 static void mark_unread_message(Window *w)
 {
-  if (w->type == W_CHANNEL && !w->channel_color) {
-    w->channel_color = chat_color(w->name);
-    if (colored_nicks) dirty |= DRAW_TREE;
-  }
   if (w != curwin && w->type != W_SERVER && w->unread < INT_MAX)
     w->unread++;
 }
@@ -3692,15 +3687,15 @@ static void update_accent(void)
   init_pair(1, color, -1);
 }
 
-/* A fixed RGB background with one cached pair per foreground. */
+/* The tree selection uses the terminal default foreground. */
 #define TREE_SELECTION_BG 256
 
 /* Never recycle a pair while its cells may still be on screen. */
 static short terminal_pair(int fg, int bg)
 {
   static short pairs[257][257];
-  static short selection_pairs[257];
-  static int selection_pair_colors[257];
+  static short selection_pair;
+  static int cached_selection_color;
   static int next = 2;
   if (!terminal_color || (fg < 0 && bg < 0)) return 0;
 
@@ -3721,9 +3716,8 @@ static short terminal_pair(int fg, int bg)
   }
 
   int selected = bg == TREE_SELECTION_BG;
-  short *pair = selected ? &selection_pairs[fg + 1] : &pairs[fg + 1][bg + 1];
-  int *cached_color = &selection_pair_colors[fg + 1];
-  if (*pair && (!selected || *cached_color == selection_color)) return *pair;
+  short *pair = selected ? &selection_pair : &pairs[fg + 1][bg + 1];
+  if (*pair && (!selected || cached_selection_color == selection_color)) return *pair;
   if (!*pair && (next >= COLOR_PAIRS || next > SHRT_MAX)) return 0;
   short id = *pair ? *pair : next;
 #ifdef NCURSES_EXT_COLORS
@@ -3746,7 +3740,7 @@ static short terminal_pair(int fg, int bg)
 #endif
   if (result == ERR) return 0;
   if (!*pair) *pair = next++;
-  if (selected) *cached_color = selection_color;
+  if (selected) cached_selection_color = selection_color;
   return *pair;
 }
 
@@ -3857,14 +3851,6 @@ static void draw_tree(void)
         if (w != curwin) terminal_accent();
         addstr(next_visible_window(w) ? "|-" : "\\-");
         attr_set(selection_attr, selection_pair, NULL);
-        if (colored_nicks && terminal_color) {
-          int color = w->type == W_QUERY
-            ? nick_color(s, w->name, strlen(w->name)) : w->channel_color;
-          if (color) {
-            short pair = terminal_pair(irc_color(color), selection_pair ? TREE_SELECTION_BG : -1);
-            if (pair) color_set(pair, NULL);
-          }
-        }
         int columns = treew - 6;
         char suffix[32] = "";
         if (w->unread) snprintf(suffix, sizeof suffix, "%s(%d)", w->sticky ? "*" : "", w->unread);
