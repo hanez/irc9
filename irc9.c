@@ -219,8 +219,8 @@ static int terminal_256_colors;
 static int colored_nicks;
 static int copy_view;
 static int tree_hidden;
-static long accent_color = -1;
-static int selection_color = 0x1c1c1c;
+static int selection_color = 0x870000;
+static long accent_color = 0x000087;
 
 enum {
   KEY_DELETE = KEY_MAX + 1,
@@ -2393,7 +2393,7 @@ static int known_option_command(const char *name)
 {
   static const char *const names[] = {
     "help", "version", "colored", "nocolored", "silent", "nosilent",
-    "history", "nohistory", "color", "nocolor", "scrollback", "noscrollback", "jump", "fun"
+    "history", "nohistory", "color", "nocolor", "scolor", "scrollback", "noscrollback", "jump", "fun"
   };
   for (size_t i = 0; i < sizeof names / sizeof *names; i++)
     if (strcmp(names[i], name) == 0) return 1;
@@ -3192,8 +3192,8 @@ static void do_option_command(Window *w, char *command)
   }
   char *value = next_word(&command);
   if (next_word(&command) ||
-      (value && strcmp(name, "color") != 0 && strcmp(name, "scrollback") != 0 &&
-       strcmp(name, "jump") != 0)) {
+      (value && strcmp(name, "color") != 0 && strcmp(name, "scolor") != 0 &&
+       strcmp(name, "scrollback") != 0 && strcmp(name, "jump") != 0)) {
     appendf(w, "* unexpected arguments for :%s", name);
     return;
   }
@@ -3202,7 +3202,8 @@ static void do_option_command(Window *w, char *command)
     appendf(w, "irc9 " IRC9_VERSION);
     if (strcmp(name, "help") == 0) {
       appendf(w, ":colored / :nocolored, :silent / :nosilent");
-      appendf(w, ":color RRGGBB / :nocolor, :history / :nohistory");
+      appendf(w, ":color RRGGBB / :nocolor, :scolor RRGGBB");
+      appendf(w, ":history / :nohistory");
       appendf(w, ":scrollback LINES / :noscrollback, :jump TARGET, :version, :help");
 #ifdef WITH_FUN
       appendf(w, ":fun script [args]");
@@ -3222,6 +3223,13 @@ static void do_option_command(Window *w, char *command)
     dirty |= DRAW_LAYOUT;
     if (valid_rgb_color(value)) accent_color = strtol(value, NULL, 16);
     else appendf(w, "* :color requires a six-digit hexadecimal color (RRGGBB)");
+  } else if (strcmp(name, "scolor") == 0) {
+    if (valid_rgb_color(value)) {
+      selection_color = strtol(value, NULL, 16);
+      dirty |= DRAW_TREE;
+    } else {
+      appendf(w, "* :scolor requires a six-digit hexadecimal color (RRGGBB)");
+    }
   } else if (strcmp(name, "nocolor") == 0) {
     dirty |= DRAW_LAYOUT;
     accent_color = -1;
@@ -3692,6 +3700,7 @@ static short terminal_pair(int fg, int bg)
 {
   static short pairs[257][257];
   static short selection_pairs[257];
+  static int selection_pair_colors[257];
   static int next = 2;
   if (!terminal_color || (fg < 0 && bg < 0)) return 0;
 
@@ -3713,7 +3722,10 @@ static short terminal_pair(int fg, int bg)
 
   int selected = bg == TREE_SELECTION_BG;
   short *pair = selected ? &selection_pairs[fg + 1] : &pairs[fg + 1][bg + 1];
-  if (*pair || next >= COLOR_PAIRS || next > SHRT_MAX) return *pair;
+  int *cached_color = &selection_pair_colors[fg + 1];
+  if (*pair && (!selected || *cached_color == selection_color)) return *pair;
+  if (!*pair && (next >= COLOR_PAIRS || next > SHRT_MAX)) return 0;
+  short id = *pair ? *pair : next;
 #ifdef NCURSES_EXT_COLORS
   if (COLORS >= 0x1000000) {
     fg = direct_color(fg);
@@ -3728,10 +3740,13 @@ static short terminal_pair(int fg, int bg)
     bg = 16 + 36 * ((r + 25) / 51) + 6 * ((g + 25) / 51) + (b + 25) / 51;
   }
 #ifdef NCURSES_EXT_COLORS
-  if (init_extended_pair(next, fg, bg) == OK) *pair = next++;
+  int result = init_extended_pair(id, fg, bg);
 #else
-  if (init_pair(next, fg, bg) == OK) *pair = next++;
+  int result = init_pair(id, fg, bg);
 #endif
+  if (result == ERR) return 0;
+  if (!*pair) *pair = next++;
+  if (selected) *cached_color = selection_color;
   return *pair;
 }
 

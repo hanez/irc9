@@ -52,11 +52,15 @@ Color nicknames in chat and nicklists. Your own nickname appears in green.
 .TP
 .BR \-c ", " \-\-color " " \fIRRGGBB\fP
 Set the interface accent to a six-digit hexadecimal RGB value.
-The default is cyan.
+The default is 000087 on terminals with RGB or 256-color support.
 .TP
 .BI \-\-scolor " RRGGBB"
 Set the selected channel tree row background to a six-digit hexadecimal RGB value.
-The default is 1c1c1c. Terminals with fewer than 256 colors use reverse video.
+Use the runtime command
+.B :scolor
+.I RRGGBB
+to change it while irc9 is running.
+The default is 870000. Terminals with fewer than 256 colors use reverse video.
 .TP
 .BI \-\-scrollback " lines"
 Set the number of lines retained per window. The default is 500.
@@ -211,6 +215,7 @@ Runtime settings include
 .BR :silent / :nosilent ,
 .BR :colored / :nocolored ,
 .BR :color / :nocolor ,
+.BR :scolor ,
 .BR :scrollback / :noscrollback ,
 and
 .BR :history / :nohistory .

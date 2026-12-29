@@ -51,7 +51,7 @@ around + some more keys you can use.
   `Ctrl+O` to hide inactive chats, and `Ctrl+S` to save scrollback to a new
   text file.
 - Runtime colon options: `:colored`/`:nocolored`, `:silent`/`:nosilent`,
-  `:color`/`:nocolor`, `:scrollback`/`:noscrollback`, `:history`/`:nohistory`,
+  `:color`/`:nocolor`, `:scolor RRGGBB`, `:scrollback`/`:noscrollback`, `:history`/`:nohistory`,
   `:jump`, `:fun`, `:version`, and `:help`; unknown colon commands are
   rejected locally instead of being sent to a channel.
 - IRC commands for joining, parting, messaging, notices, queries, nick
@@ -95,11 +95,11 @@ nicklists. Your own nick is always green in this mode, including in the status
 line. Channel names in the tree keep their assigned color after the first
 incoming message. On xterm and terminals that advertise 256-color support,
 irc9 assigns colors from a 60-color palette.
-Use `-c RRGGBB` or `--color RRGGBB` to replace the default cyan accent on
+Use `-c RRGGBB` or `--color RRGGBB` to replace the default `000087` accent on
 the channel tree and divider. For example, `./irc9 --color FF8800` uses
 orange on terminals with true-color support.
 Use `--scolor RRGGBB` to set the selected channel tree row background. The
-default is `1c1c1c`. Terminals with fewer than 256 colors use reverse video.
+default is `870000`. Terminals with fewer than 256 colors use reverse video.
 Use `--scrollback LINES` to set how many lines each window retains. The default
 is 500 lines. For example, `./irc9 --scrollback 2000` keeps 2000 lines per window.
 Use `--history` to save submitted slash and colon commands to `~/.irc9/history` and
@@ -359,7 +359,8 @@ session.
 | --- | --- |
 | `:colored` / `:nocolored` | Enable or disable nickname coloring for new lines and tree entries |
 | `:silent` / `:nosilent` | Hide or show future channel activity notices |
-| `:color RRGGBB` / `:nocolor` | Set the interface accent or restore the default cyan. See [COLORS.md](COLORS.md) for available colors|
+| `:scolor RRGGBB` | Set the selected channel tree row background |
+| `:color RRGGBB` / `:nocolor` | Set the interface accent or restore cyan. See [COLORS.md](COLORS.md) for available colors|
 | `:scrollback LINES` / `:noscrollback` | Resize scrollback in every window or restore the 500-line default. Reducing the limit discards the oldest lines |
 | `:history` / `:nohistory` | Enable or disable saving and browsing slash and colon command history |
 | `:jump <#channel\|nick>` | Focus an open channel or private chat, preferring the current server |
