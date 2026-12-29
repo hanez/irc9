@@ -61,7 +61,7 @@
 #define MAXLINE     512
 #define MAXINPUT    512
 #define MAXHIST     256
-#define MAXSCROLL  500
+#define MAXSCROLL   500
 #define MAXWRAPROWS 128
 #define TREEW       24
 #define RETRY       5
@@ -219,7 +219,7 @@ static int colored_nicks;
 static int copy_view;
 static int tree_hidden;
 static int selection_color = 0x870000;
-static long accent_color = 0x000087;
+static int accent_color = 0x000087;
 
 enum {
   KEY_DELETE = KEY_MAX + 1,

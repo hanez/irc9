@@ -66,7 +66,7 @@ around + some more keys you can use.
 - Fun scripts can print to the invoking window, send chat messages via
   `print({"irc9_say": "..."})`, and color output with
   `<RRGGBB>text</RRGGBB>` RGB markup.
-- Bundled Fun scripts: `greet.fun`, `names.fun` (with `-c` to keep tree nick
+- Bundled Fun scripts: `greet.fun`, `names.fun` (with `-c` to keep nick
   colors), `colors.fun`, `md5.fun`, `sha256.fun`, and `sha512.fun`.
 - `irssi2irc9` Python 3 converter for Irssi configs: servers, ports, TLS,
   identities, SASL credentials, autojoin channels, and supported
