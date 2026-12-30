@@ -21,6 +21,10 @@
 # Dev files
 NOTES.md
 
+# Python
+*.pyc
+.venv/
+
 # OS junk
 .DS_Store
 Thumbs.db
